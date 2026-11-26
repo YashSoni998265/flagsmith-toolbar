@@ -1,4 +1,4 @@
-import { useEffect } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import { compareFlags, type CompareRow } from '../compare';
 import type { ToolbarController } from '../controller';
 import { formatValue } from '../overrides';
@@ -21,16 +21,17 @@ function shortLabel(controller: ToolbarController, subject: CompareSubject): str
 export function CompareTab({ controller, state }: Props) {
   const subjects = controller.compareSubjects();
   const { compareA: a, compareB: b, compareStatus: status } = state;
-  const usesPage = a === 'page' || b === 'page';
+  const opened = useRef(false);
 
-  // Compare as soon as the tab opens.
+  // Compare when the tab opens, and again whenever "This page" changes (you flip a flag, view as
+  // someone else, or Flagsmith's flags arrive). Effects run a frame late, so read the latest
+  // picks from the store rather than from this render.
   useEffect(() => {
-    if (status === 'idle') void controller.compare(a, b);
-  }, []);
-
-  // "This page" changes when you flip a flag or view as someone else, so compare again.
-  useEffect(() => {
-    if (usesPage && status === 'done') void controller.compare(a, b);
+    const latest = controller.store.get();
+    const usesPage = latest.compareA === 'page' || latest.compareB === 'page';
+    const first = !opened.current;
+    opened.current = true;
+    if (usesPage || (first && latest.compareStatus !== 'done')) void controller.compare(latest.compareA, latest.compareB);
   }, [state.serverFlags, state.overrides]);
 
   const comparison = state.compareResult ? compareFlags(state.compareResult.a, state.compareResult.b) : null;
@@ -41,11 +42,11 @@ export function CompareTab({ controller, state }: Props) {
   return (
     <div class="fst-stack">
       <div class="fst-card fst-compare-pick">
-        <Picker id="fst-compare-a" label="User A" value={a} subjects={subjects} onChange={(next) => void controller.compare(next, b)} />
-        <button class="fst-icon-btn fst-swap" aria-label="Swap users A and B" title="Swap" onClick={() => void controller.compare(b, a)}>
+        <Picker id="fst-compare-a" label="User A" value={a} subjects={subjects} onChange={(next) => void controller.pickCompare('a', next)} />
+        <button class="fst-icon-btn fst-swap" aria-label="Swap users A and B" title="Swap" onClick={() => void controller.swapCompare()}>
           <CompareIcon />
         </button>
-        <Picker id="fst-compare-b" label="User B" value={b} subjects={subjects} onChange={(next) => void controller.compare(a, next)} />
+        <Picker id="fst-compare-b" label="User B" value={b} subjects={subjects} onChange={(next) => void controller.pickCompare('b', next)} />
       </div>
 
       {status === 'loading' && (

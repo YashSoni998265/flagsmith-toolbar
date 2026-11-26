@@ -12,7 +12,7 @@ export const css = /* css */ `
   --fst-accent: #6837fc;
   --fst-accent-ink: #ffffff;
   --fst-accent-soft: #efe9ff;
-  --fst-green: #0b8a57;
+  --fst-green: #077348;
   --fst-green-soft: #e2f5ec;
   --fst-amber: #9a5b00;
   --fst-amber-soft: #fff2dc;
@@ -20,7 +20,7 @@ export const css = /* css */ `
   --fst-blue-soft: #e6f0ff;
   --fst-pink: #b0287b;
   --fst-pink-soft: #fbe6f3;
-  --fst-red: #c9353a;
+  --fst-red: #b0262b;
   --fst-red-soft: #fde8e8;
   --fst-shadow: 0 24px 60px rgba(24, 16, 52, 0.18), 0 2px 10px rgba(24, 16, 52, 0.08);
   font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -111,6 +111,7 @@ a { color: var(--fst-accent); }
   box-shadow: var(--fst-shadow); overflow: hidden;
 }
 .fst--left .fst-panel { right: auto; left: 12px; }
+.fst-panel:focus { outline: none; }
 .fst-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 14px 6px 16px; }
 .fst-title { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
 .fst-title svg { width: 18px; height: 18px; color: var(--fst-accent); }

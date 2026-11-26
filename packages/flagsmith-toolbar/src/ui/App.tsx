@@ -1,4 +1,4 @@
-import { useEffect } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import type { ToolbarController } from '../controller';
 import { formatHotkey } from '../controller';
 import type { Tab, ToolbarState } from '../store';
@@ -48,6 +48,10 @@ function useHostLayout(controller: ToolbarController, open: boolean) {
 
 export function App({ controller }: Props) {
   const state = useStore(controller.store);
+  // Opened by you (not restored from last time): move focus into the panel, like a dialog.
+  const wasOpen = useRef(state.open);
+  const focusOnOpen = state.open && !wasOpen.current;
+  wasOpen.current = state.open;
   const changed = Object.keys(state.overrides).length;
   const previewing = Boolean(state.persona) || changed > 0;
   useHostLayout(controller, state.open);
@@ -55,7 +59,7 @@ export function App({ controller }: Props) {
   return (
     <div class={`fst${controller.options.position === 'left' ? ' fst--left' : ''}${pushed ? ' fst--pushed' : ''}`}>
       {previewing && <Banner controller={controller} state={state} changed={changed} />}
-      {state.open ? <Panel controller={controller} state={state} /> : <Launcher controller={controller} changed={changed} />}
+      {state.open ? <Panel controller={controller} state={state} focusOnOpen={focusOnOpen} /> : <Launcher controller={controller} changed={changed} />}
     </div>
   );
 }
@@ -103,7 +107,11 @@ const REFRESH_TEXT: Record<ToolbarState['refreshStatus'], string> = {
   error: "Couldn't reach Flagsmith. Try again in a moment.",
 };
 
-function Panel({ controller, state }: Props & { state: ToolbarState }) {
+function Panel({ controller, state, focusOnOpen }: Props & { state: ToolbarState; focusOnOpen: boolean }) {
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (focusOnOpen) panel.current?.focus({ preventScroll: true });
+  }, []);
   const connection = controller.connection();
   const flags = controller.effectiveFlags();
   const flagCount = Object.keys(flags).length;
@@ -118,11 +126,19 @@ function Panel({ controller, state }: Props & { state: ToolbarState }) {
   ];
   return (
     <section
+      ref={panel}
       class="fst-panel"
       role="dialog"
       aria-label="Flagsmith Toolbar"
+      tabIndex={-1}
       onKeyDown={(event) => {
         if (event.key === 'Escape') controller.close();
+      }}
+      onPointerDown={(event) => {
+        // Safari doesn't focus a button you click, so keys like Esc would go to the page.
+        // Keep focus inside the panel unless you clicked something that takes it.
+        const target = event.target as HTMLElement;
+        if (!target.closest('input, textarea, select, [contenteditable]')) panel.current?.focus({ preventScroll: true });
       }}
     >
       <header class="fst-header">

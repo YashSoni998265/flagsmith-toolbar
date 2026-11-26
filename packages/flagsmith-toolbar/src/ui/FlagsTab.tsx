@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ToolbarController } from '../controller';
 import { formatValue, parseValueInput } from '../overrides';
 import { explainReason } from '../reasons';
@@ -220,7 +220,14 @@ function FlagDetails({ controller, flagKey, flag, server, changed }: Omit<RowPro
 function ValueEditor({ controller, flagKey, flag }: { controller: ToolbarController; flagKey: string; flag: ToolbarFlag }) {
   const current = flag.value === null || flag.value === undefined ? '' : String(flag.value);
   const [draft, setDraft] = useState(current);
-  useEffect(() => setDraft(current), [current]);
+  const shown = useRef(current);
+  // Follow the flag when its value really changes, but never wipe what you're typing:
+  // effects run a frame late, so an unconditional reset here would undo fast typing.
+  useEffect(() => {
+    if (shown.current === current) return;
+    shown.current = current;
+    setDraft(current);
+  }, [current]);
   return (
     <form
       class="fst-value"
