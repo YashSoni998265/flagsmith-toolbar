@@ -36,7 +36,7 @@ export function ExperimentsTab({ controller, state }: Props) {
       ) : (
         <ul class="fst-list">
           {rows.map((row) => (
-            <ExperimentCard key={row.key} row={row} />
+            <ExperimentCard key={row.key} row={row} previewing={controller.isPreviewing()} />
           ))}
         </ul>
       )}
@@ -50,6 +50,7 @@ export function ExperimentsTab({ controller, state }: Props) {
 const TONE: Record<ExperimentRow['state'], 'good' | 'bad' | 'neutral'> = {
   recorded: 'good',
   held: 'neutral',
+  previewing: 'neutral',
   waiting: 'neutral',
   missing: 'bad',
   'events-off': 'bad',
@@ -58,13 +59,17 @@ const TONE: Record<ExperimentRow['state'], 'good' | 'bad' | 'neutral'> = {
   disabled: 'neutral',
 };
 
-function statusText(row: ExperimentRow): string {
+function statusText(row: ExperimentRow, previewing: boolean): string {
   const at = row.exposure ? time(row.exposure.at) : '';
   switch (row.state) {
     case 'recorded':
       return `Exposure recorded at ${at}, so this visit counts.`;
     case 'held':
-      return `Exposure held back at ${at} because you're previewing, so this visit isn't counted.`;
+      return previewing
+        ? `Exposure held back at ${at} because you're previewing, so this visit isn't counted.`
+        : `Exposure held back at ${at}, while you were previewing. Reload the page to record a real one.`;
+    case 'previewing':
+      return "You're previewing, so any exposure is held back and this visit isn't counted.";
     case 'waiting':
       return 'Waiting for the page to record the exposure…';
     case 'missing':
@@ -80,7 +85,7 @@ function statusText(row: ExperimentRow): string {
   }
 }
 
-function ExperimentCard({ row }: { row: ExperimentRow }) {
+function ExperimentCard({ row, previewing }: { row: ExperimentRow; previewing: boolean }) {
   const tone = TONE[row.state];
   return (
     <li class={`fst-exp fst-exp--${tone}`}>
@@ -100,7 +105,7 @@ function ExperimentCard({ row }: { row: ExperimentRow }) {
       </div>
       <p class="fst-exp-status">
         {tone === 'good' ? <CheckIcon /> : tone === 'bad' ? <AlertIcon /> : <InfoIcon />}
-        <span>{statusText(row)}</span>
+        <span>{statusText(row, previewing)}</span>
       </p>
       {row.state === 'missing' && <pre class="fst-pre">{`flagsmith.getExperimentFlag('${row.key}')`}</pre>}
     </li>

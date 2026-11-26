@@ -63,12 +63,17 @@ export class ToolbarController {
   /** The app's own evaluation context, kept while previewing as someone else. */
   private appContext: EvaluationContextLike | null = null;
   private pendingReads: Record<string, number> = {};
-  private saveTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The last state written to storage, so unchanged state isn't written again. */
+  private lastSaved = '';
   private eventId = 0;
   private readonly cleanups: Array<() => void> = [];
   private destroyed = false;
-  /** Who the last flags from Flagsmith were for, to tell a refresh apart from a user switch. */
-  private lastFlagsFor: string | null | undefined = undefined;
+  /** The identity the current flags from Flagsmith were evaluated for. */
+  private lastFlagsFor: string | null = null;
+  /** When flags for that identity first arrived. */
+  private flagsSince = 0;
+  /** Counts the toolbar's own context changes, so they aren't mistaken for the app switching users. */
+  private ownContextChanges = 0;
   private clockTimer: ReturnType<typeof setTimeout> | null = null;
   private highlightTimer: ReturnType<typeof setTimeout> | null = null;
   private statusTimer: ReturnType<typeof setTimeout> | null = null;
@@ -117,11 +122,14 @@ export class ToolbarController {
       onRead: (key) => this.recordRead(key),
       onEvent: (event) => this.recordEvent(event),
       holdBack: () => this.isPreviewing(),
+      onAppContextChange: () => this.onAppContextChange(),
+      isOwnContextChange: () => this.ownContextChanges > 0,
     });
     this.instrumentation.setOverrides(this.store.get().overrides);
     this.lastFlagsFor = this.currentIdentity();
+    this.flagsSince = Date.now();
     this.store.set({ serverFlags: { ...this.instrumentation.serverFlags() } });
-    this.cleanups.push(this.store.subscribe(() => this.scheduleSave()));
+    this.cleanups.push(this.store.subscribe(() => this.saveIfChanged()));
   }
 
   start(): void {
@@ -195,15 +203,42 @@ export class ToolbarController {
   /** Fetches the latest flags from Flagsmith, so a change made in the dashboard shows up without a reload. */
   async refresh(): Promise<void> {
     if (!this.flagsmith.getFlags) return;
-    const started = Date.now();
+    const before = this.store.get().serverFlags;
+    const who = this.lastFlagsFor;
     this.store.set({ refreshStatus: 'loading' });
     try {
       await this.flagsmith.getFlags();
-      const changed = Object.values(this.store.get().changedInFlagsmith).some((at) => at >= started);
-      this.flashStatus(changed ? 'updated' : 'unchanged');
-    } catch {
+      if (this.destroyed) return;
+      const after = this.store.get().serverFlags;
+      // Only a refresh for the same user counts: a user switch in the meantime changes flags too.
+      const changed =
+        who === this.lastFlagsFor && Object.keys(before).length > 0
+          ? Object.keys({ ...before, ...after }).filter((key) => !flagsMatch(before[key], after[key]))
+          : [];
+      if (changed.length) {
+        const now = Date.now();
+        this.store.set({ changedInFlagsmith: Object.fromEntries(changed.map((key) => [key, now])) });
+        if (this.highlightTimer) clearTimeout(this.highlightTimer);
+        this.highlightTimer = setTimeout(() => this.store.set({ changedInFlagsmith: {} }), CHANGED_HIGHLIGHT_MS);
+      }
+      this.flashStatus(changed.length ? 'updated' : 'unchanged');
+    } catch (error) {
+      this.recoverFromFailedFetch(error);
       this.flashStatus('error');
     }
+  }
+
+  /**
+   * The SDK marks itself as fetching before a request and only clears that on success.
+   * After a failed refresh, clear it the way a failed load would, so the app doesn't
+   * think Flagsmith is still loading.
+   */
+  private recoverFromFailedFetch(error: unknown): void {
+    const sdk = this.flagsmith as FlagsmithLike & { isLoading?: boolean; _triggerLoadingState?: (() => void) | null };
+    if (!sdk.loadingState?.isFetching) return;
+    sdk.isLoading = false;
+    sdk.loadingState = { ...sdk.loadingState, isFetching: false, isLoading: false, error };
+    sdk._triggerLoadingState?.();
   }
 
   // Flags ------------------------------------------------------------------
@@ -234,11 +269,12 @@ export class ToolbarController {
     this.updateOverrides({});
   }
 
-  /** Leaves preview mode: your changes are cleared and you see the page as yourself again. */
+  /** Leaves preview mode: you see the page as yourself again and your changes are cleared. */
   async exitPreview(): Promise<void> {
+    // Switch back to your own user first, while events are still held back, then drop your changes.
+    if (this.store.get().persona) await this.backToMe();
     this.resetAll();
     this.store.set({ sharedPreview: false });
-    if (this.store.get().persona) await this.backToMe();
   }
 
   private changeFlag(key: string, patch: FlagOverride): void {
@@ -268,13 +304,15 @@ export class ToolbarController {
 
   async backToMe(): Promise<void> {
     const context = this.appContext;
-    this.store.set({ persona: null, personaStatus: 'loading', personaError: null });
+    // The persona stays set until Flagsmith has answered for your own user. The SDK switches
+    // identity at once but keeps the persona's flags until then, so events stay held back.
+    this.store.set({ personaStatus: 'loading', personaError: null });
     try {
-      if (context) await this.flagsmith.setContext(context);
+      if (context) await this.setOwnContext(context);
       this.appContext = null;
-      this.store.set({ personaStatus: 'idle' });
+      this.store.set({ persona: null, personaStatus: 'idle' });
     } catch (error) {
-      this.store.set({ personaStatus: 'error', personaError: errorMessage(error) });
+      this.store.set({ personaStatus: 'error', personaError: `Flagsmith could not switch back to your view: ${errorMessage(error)}` });
     }
   }
 
@@ -282,11 +320,33 @@ export class ToolbarController {
     if (!this.appContext) this.appContext = cloneContext(this.flagsmith.getContext());
     this.store.set({ persona, personaStatus: 'loading', personaError: null });
     try {
-      await this.flagsmith.setContext(personaContext(this.appContext, persona));
+      await this.setOwnContext(personaContext(this.appContext, persona));
       this.store.set({ personaStatus: 'idle' });
     } catch (error) {
       this.store.set({ personaStatus: 'error', personaError: `Flagsmith could not evaluate this user: ${errorMessage(error)}` });
     }
+  }
+
+  private setOwnContext(context: EvaluationContextLike): Promise<void> {
+    this.ownContextChanges++;
+    try {
+      return this.flagsmith.setContext(context);
+    } finally {
+      this.ownContextChanges--;
+    }
+  }
+
+  /** The app switched users itself (say, after a login). If that ends a preview, the app's user wins. */
+  private onAppContextChange(): void {
+    const { persona } = this.store.get();
+    if (!persona) {
+      this.appContext = null;
+      return;
+    }
+    // The app only touched the previewed user's traits: the preview is still on.
+    if (this.currentIdentity() === (personaContext({}, persona).identity?.identifier ?? null)) return;
+    this.appContext = null;
+    this.store.set({ persona: null, personaStatus: 'idle', personaError: null });
   }
 
   // Share ------------------------------------------------------------------
@@ -336,6 +396,17 @@ export class ToolbarController {
   }
 
   /** Compares two users' flags. Each one is evaluated live by Flagsmith; nothing is saved. */
+  /** Picks one side of the comparison. Reads the latest state, so quick changes in a row never use a stale pick. */
+  pickCompare(side: 'a' | 'b', subject: CompareSubject): Promise<void> {
+    const { compareA, compareB } = this.store.get();
+    return side === 'a' ? this.compare(subject, compareB) : this.compare(compareA, subject);
+  }
+
+  swapCompare(): Promise<void> {
+    const { compareA, compareB } = this.store.get();
+    return this.compare(compareB, compareA);
+  }
+
   async compare(a: CompareSubject, b: CompareSubject): Promise<void> {
     const run = ++this.compareRun;
     this.store.set({ compareA: a, compareB: b, compareStatus: 'loading', compareError: null });
@@ -372,9 +443,13 @@ export class ToolbarController {
       flags: serverFlags,
       reads,
       exposures,
-      identity: this.currentIdentity(),
+      // The user these flags belong to. Right after a switch the SDK already has the new
+      // identity but still the old flags, and the two must not be mixed.
+      identity: this.lastFlagsFor,
       eventsEnabled: this.flagsmith.eventsEnabled === true,
+      previewing: this.isPreviewing(),
       now: Math.max(clock, Date.now()),
+      since: this.flagsSince,
     });
   }
 
@@ -423,27 +498,18 @@ export class ToolbarController {
   destroy(): void {
     this.destroyed = true;
     for (const cleanup of this.cleanups.splice(0)) cleanup();
-    for (const timer of [this.saveTimer, this.clockTimer, this.highlightTimer, this.statusTimer]) if (timer) clearTimeout(timer);
+    for (const timer of [this.clockTimer, this.highlightTimer, this.statusTimer]) if (timer) clearTimeout(timer);
     this.instrumentation.restore();
   }
 
   private receiveServerFlags(flags: FlagMap): void {
-    const before = this.store.get().serverFlags;
+    // The SDK sets the new identity before it writes the flags, so this is who they're for.
     const who = this.currentIdentity();
-    // Same user as last time, so any difference was made in Flagsmith (a refresh or polling),
-    // not by switching users. Those flags are highlighted for a few seconds.
-    const sameUser = who === this.lastFlagsFor && Object.keys(before).length > 0;
-    this.lastFlagsFor = who;
-    const changed = sameUser ? Object.keys({ ...before, ...flags }).filter((key) => !flagsMatch(before[key], flags[key])) : [];
-    const now = Date.now();
-    this.store.set((state) => ({
-      serverFlags: { ...flags },
-      changedInFlagsmith: changed.length ? { ...state.changedInFlagsmith, ...Object.fromEntries(changed.map((key) => [key, now])) } : state.changedInFlagsmith,
-    }));
-    if (changed.length) {
-      if (this.highlightTimer) clearTimeout(this.highlightTimer);
-      this.highlightTimer = setTimeout(() => this.store.set({ changedInFlagsmith: {} }), CHANGED_HIGHLIGHT_MS);
+    if (who !== this.lastFlagsFor) {
+      this.lastFlagsFor = who;
+      this.flagsSince = Date.now();
     }
+    this.store.set({ serverFlags: { ...flags } });
     this.tickLater();
   }
 
@@ -485,12 +551,13 @@ export class ToolbarController {
     }
   }
 
-  private scheduleSave(): void {
-    if (this.saveTimer) clearTimeout(this.saveTimer);
-    this.saveTimer = setTimeout(() => {
-      const { overrides, persona, welcomeDismissed, open, tab } = this.store.get();
-      save(this.options.storageKey, { overrides, persona, welcomeDismissed, open, tab });
-    }, 200);
+  /** Saves right away (no debounce), so a change made just before a reload is never lost. */
+  private saveIfChanged(): void {
+    const { overrides, persona, welcomeDismissed, open, tab } = this.store.get();
+    const snapshot = JSON.stringify({ overrides, persona, welcomeDismissed, open, tab });
+    if (snapshot === this.lastSaved) return;
+    this.lastSaved = snapshot;
+    save(this.options.storageKey, { overrides, persona, welcomeDismissed, open, tab });
   }
 
   private whenInitialised(timeoutMs = 20000): Promise<boolean> {

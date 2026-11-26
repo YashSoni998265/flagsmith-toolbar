@@ -72,3 +72,32 @@ describe('parseHotkey', () => {
     expect(parseHotkey('cmd+option+k')).toEqual({ key: 'k', shift: false, alt: true, ctrl: false, meta: true });
   });
 });
+
+describe('sanitizeSaved', () => {
+  it('keeps valid saved state and drops anything malformed', async () => {
+    const { sanitizeSaved } = await import('../src/store');
+    expect(sanitizeSaved({ overrides: 'oops', persona: 42, tab: 'nope', open: 'yes' })).toEqual({ overrides: {}, persona: null });
+    expect(sanitizeSaved(null)).toEqual({});
+    expect(sanitizeSaved([1, 2])).toEqual({});
+    expect(
+      sanitizeSaved({
+        overrides: { new_checkout: { enabled: true }, bad: { enabled: 'x' } },
+        persona: { name: 'Priya', traits: { country: 'IN', nested: { no: 1 } } },
+        welcomeDismissed: true,
+        open: false,
+        tab: 'viewas',
+      }),
+    ).toEqual({
+      overrides: { new_checkout: { enabled: true } },
+      persona: { name: 'Priya', traits: { country: 'IN' } },
+      welcomeDismissed: true,
+      open: false,
+      tab: 'viewas',
+    });
+  });
+
+  it('moves the old "events" tab to "experiments"', async () => {
+    const { sanitizeSaved } = await import('../src/store');
+    expect(sanitizeSaved({ tab: 'events' })).toEqual({ tab: 'experiments' });
+  });
+});

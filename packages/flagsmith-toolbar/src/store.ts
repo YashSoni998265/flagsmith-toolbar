@@ -1,3 +1,4 @@
+import { sanitizeOverrides, sanitizePersona } from './preview-link';
 import type { FlagMap, Overrides, Persona, ToolbarEvent } from './types';
 
 export type Tab = 'flags' | 'viewas' | 'compare' | 'share' | 'experiments';
@@ -22,7 +23,7 @@ export interface ToolbarState {
   expanded: string | null;
   /** Flags exactly as Flagsmith sent them, before your changes. */
   serverFlags: FlagMap;
-  /** Flag keys the page has read, with the time of the last read. */
+  /** Flag keys the page has read, with the time of the first read. */
   reads: Record<string, number>;
   overrides: Overrides;
   persona: Persona | null;
@@ -84,14 +85,29 @@ export interface SavedState {
   tab?: Tab;
 }
 
+/**
+ * Turns whatever is in storage into valid saved state. Storage can hold anything
+ * (an old version, a hand edit, another app's data), and the toolbar must never
+ * break the page because of it.
+ */
+export function sanitizeSaved(raw: unknown): SavedState {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const input = raw as Record<string, unknown>;
+  const saved: SavedState = {};
+  if ('overrides' in input) saved.overrides = sanitizeOverrides(input.overrides);
+  if ('persona' in input) saved.persona = sanitizePersona(input.persona);
+  if (typeof input.welcomeDismissed === 'boolean') saved.welcomeDismissed = input.welcomeDismissed;
+  if (typeof input.open === 'boolean') saved.open = input.open;
+  // Version 0.1 called the experiments tab "events".
+  const tab = input.tab === 'events' ? 'experiments' : input.tab;
+  if (typeof tab === 'string' && TABS.includes(tab as Tab)) saved.tab = tab as Tab;
+  return saved;
+}
+
 export function loadSaved(key: string): SavedState {
   try {
     const raw = window.localStorage.getItem(key);
-    const saved: Omit<SavedState, 'tab'> & { tab?: string } = raw ? JSON.parse(raw) : {};
-    // Version 0.1 called the experiments tab "events".
-    if (saved.tab === 'events') saved.tab = 'experiments';
-    if (saved.tab && !TABS.includes(saved.tab as Tab)) delete saved.tab;
-    return saved as SavedState;
+    return raw ? sanitizeSaved(JSON.parse(raw)) : {};
   } catch {
     return {};
   }

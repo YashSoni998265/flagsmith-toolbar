@@ -20,8 +20,15 @@ export function init(flagsmith: FlagsmithLike, options: ToolbarOptions = {}): vo
   if (typeof window === 'undefined' || typeof document === 'undefined') return; // server-side rendering
   if (options.enabled === false) return;
   current?.destroy();
-  current = new ToolbarController(flagsmith, options);
-  current.start();
+  current = null;
+  try {
+    const controller = new ToolbarController(flagsmith, options);
+    controller.start();
+    current = controller;
+  } catch (error) {
+    // A developer tool must never take the app down with it.
+    console.error('[flagsmith-toolbar] could not start', error);
+  }
 }
 
 /** Opens the toolbar panel. */

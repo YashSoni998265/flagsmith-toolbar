@@ -114,12 +114,13 @@ export function runSetupChecks(input: CheckInput): SetupIssue[] {
   }
 
   const dropped = [...new Set(input.events.filter((event) => event.status === 'off').map((event) => event.name))];
-  if (dropped.length > 0) {
+  const uncounted = input.experiments.filter((row) => row.state === 'events-off').map((row) => row.key);
+  if (dropped.length > 0 || uncounted.length > 0) {
     issues.push({
       id: 'events-off',
       level: 'warning',
-      title: 'Events are tracked, but never sent',
-      detail: `The page tracked ${list(dropped)}, but Flagsmith was started without enableEvents, so Experimentation never sees them.`,
+      title: dropped.length ? 'Events are tracked, but never sent' : 'This user is in an experiment that can\'t count them',
+      detail: `${dropped.length ? `The page tracked ${list(dropped)}, but` : `This user is in the experiment behind ${list(uncounted)}, but`} Flagsmith was started without enableEvents, so Experimentation never sees ${dropped.length ? 'them' : 'their exposures or conversions'}.`,
       fix: 'flagsmith.init({ environmentID, enableEvents: true })',
     });
   }

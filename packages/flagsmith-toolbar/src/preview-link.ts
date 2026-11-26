@@ -27,7 +27,8 @@ const isFlagValue = (value: unknown): value is FlagValue =>
   value === null || ['string', 'number', 'boolean'].includes(typeof value);
 const isTraitValue = (value: unknown): value is TraitValue => ['string', 'number', 'boolean'].includes(typeof value);
 
-function sanitizeOverrides(input: unknown): Overrides {
+/** Keeps only well-formed changes from untrusted input (a link or saved state). */
+export function sanitizeOverrides(input: unknown): Overrides {
   const overrides: Overrides = {};
   if (!input || typeof input !== 'object') return overrides;
   for (const [key, raw] of Object.entries(input as Record<string, unknown>)) {
@@ -41,7 +42,8 @@ function sanitizeOverrides(input: unknown): Overrides {
   return overrides;
 }
 
-function sanitizePersona(input: unknown): Persona | null {
+/** Keeps only a well-formed persona from untrusted input. */
+export function sanitizePersona(input: unknown): Persona | null {
   if (!input || typeof input !== 'object') return null;
   const { name, description, identifier, traits } = input as Record<string, unknown>;
   if (typeof name !== 'string' || !name) return null;

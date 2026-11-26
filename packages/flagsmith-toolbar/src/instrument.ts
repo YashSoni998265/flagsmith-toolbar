@@ -13,6 +13,13 @@ export interface InstrumentHooks {
    * Events are then held back instead of sent, so test visits never count in real results.
    */
   holdBack(): boolean;
+  /**
+   * The app switched users itself (identify, logout or setContext), rather than the
+   * toolbar. Called once Flagsmith has answered for the new user.
+   */
+  onAppContextChange?(): void;
+  /** True while the toolbar itself is changing the context, so its own calls aren't mistaken for the app's. */
+  isOwnContextChange?(): boolean;
 }
 
 export interface Instrumentation {
@@ -53,9 +60,12 @@ export function instrument(flagsmith: FlagsmithLike, hooks: InstrumentHooks): In
   });
 
   const originals: Record<string, AnyFn> = {};
+  /** Methods that came from the SDK's prototype, so restoring means removing our copy. */
+  const inherited = new Set<string>();
   const wrap = (name: string, make: (original: AnyFn) => AnyFn) => {
     const original = sdk[name];
     if (typeof original !== 'function') return;
+    if (!Object.prototype.hasOwnProperty.call(sdk, name)) inherited.add(name);
     originals[name] = original;
     sdk[name] = make(original);
   };
@@ -97,6 +107,19 @@ export function instrument(flagsmith: FlagsmithLike, hooks: InstrumentHooks): In
     return original.call(sdk, featureName, opts);
   });
 
+  // Notice when the app itself switches users, for example after a login, while a preview is on.
+  for (const name of ['identify', 'logout', 'setContext']) {
+    wrap(name, (original) => (...args: unknown[]) => {
+      const fromApp = !hooks.isOwnContextChange?.();
+      const result = original.apply(sdk, args);
+      if (fromApp && hooks.onAppContextChange) {
+        const notify = () => hooks.onAppContextChange?.();
+        Promise.resolve(result).then(notify, notify);
+      }
+      return result;
+    });
+  }
+
   return {
     serverFlags: () => serverFlags ?? {},
     setOverrides(next) {
@@ -112,7 +135,10 @@ export function instrument(flagsmith: FlagsmithLike, hooks: InstrumentHooks): In
     },
     restore() {
       Object.defineProperty(sdk, 'flags', { configurable: true, enumerable: true, writable: true, value: serverFlags });
-      for (const [name, original] of Object.entries(originals)) sdk[name] = original;
+      for (const [name, original] of Object.entries(originals)) {
+        if (inherited.has(name)) delete sdk[name];
+        else sdk[name] = original;
+      }
     },
   };
 }
