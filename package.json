@@ -1,0 +1,21 @@
+{
+  "name": "flagsmith-toolbar-repo",
+  "private": true,
+  "description": "Flagsmith Toolbar: see every flag on the page and why it has its value, flip flags just for you, and preview your app as any user. Includes a self-hosted demo.",
+  "license": "MIT",
+  "author": "Yash Soni",
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "flagsmith:up": "docker compose -p flagsmith-toolbar -f docker/docker-compose.yml up -d",
+    "flagsmith:down": "docker compose -p flagsmith-toolbar -f docker/docker-compose.yml down",
+    "flagsmith:reset": "docker compose -p flagsmith-toolbar -f docker/docker-compose.yml down -v",
+    "seed": "node scripts/seed.mjs",
+    "dev": "pnpm --filter flagsmith-toolbar build && pnpm --parallel --filter flagsmith-toolbar --filter chai-shop dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test"
+  }
+}
