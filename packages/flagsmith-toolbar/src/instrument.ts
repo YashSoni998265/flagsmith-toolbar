@@ -48,16 +48,38 @@ export function instrument(flagsmith: FlagsmithLike, hooks: InstrumentHooks): In
   const sdk = flagsmith as FlagsmithLike & Record<string, any>;
   let serverFlags: FlagMap | null = (sdk.flags as FlagMap | null | undefined) ?? null;
   let overrides: Overrides = {};
+  // The app may read flags hundreds of times per render, so the merged flags are
+  // built once and reused until Flagsmith's flags or your changes change.
+  let merged: FlagMap | null = null;
+  let mergedIsCurrent = false;
 
   Object.defineProperty(sdk, 'flags', {
     configurable: true,
     enumerable: true,
-    get: () => applyOverrides(serverFlags, overrides) ?? null,
+    get: () => {
+      if (!mergedIsCurrent) {
+        merged = applyOverrides(serverFlags, overrides) ?? null;
+        mergedIsCurrent = true;
+      }
+      return merged;
+    },
     set: (value: FlagMap | null) => {
       serverFlags = value;
+      mergedIsCurrent = false;
       hooks.onServerFlags(value ?? {});
     },
   });
+
+  const keys = new Map<string, string>();
+  const keyOf = (key: unknown) => {
+    const raw = String(key);
+    let normalized = keys.get(raw);
+    if (normalized === undefined) {
+      normalized = normalizeKey(raw);
+      if (keys.size < 5000) keys.set(raw, normalized);
+    }
+    return normalized;
+  };
 
   const originals: Record<string, AnyFn> = {};
   /** Methods that came from the SDK's prototype, so restoring means removing our copy. */
@@ -73,15 +95,15 @@ export function instrument(flagsmith: FlagsmithLike, hooks: InstrumentHooks): In
   const eventsOn = () => sdk.eventsEnabled === true;
 
   wrap('hasFeature', (original) => (key: string, ...rest: unknown[]) => {
-    hooks.onRead(normalizeKey(String(key)));
+    hooks.onRead(keyOf(key));
     return original.call(sdk, key, ...rest);
   });
   wrap('getValue', (original) => (key: string, ...rest: unknown[]) => {
-    hooks.onRead(normalizeKey(String(key)));
+    hooks.onRead(keyOf(key));
     return original.call(sdk, key, ...rest);
   });
   wrap('getExperimentFlag', (original) => (key: string) => {
-    hooks.onRead(normalizeKey(String(key)));
+    hooks.onRead(keyOf(key));
     return original.call(sdk, key);
   });
   wrap('trackEvent', (original) => (event: string, opts?: TrackOptions) => {
@@ -124,6 +146,7 @@ export function instrument(flagsmith: FlagsmithLike, hooks: InstrumentHooks): In
     serverFlags: () => serverFlags ?? {},
     setOverrides(next) {
       overrides = next;
+      mergedIsCurrent = false;
     },
     notifyApp(changed) {
       try {
