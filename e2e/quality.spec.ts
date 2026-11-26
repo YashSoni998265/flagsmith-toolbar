@@ -45,6 +45,18 @@ test.describe('security', () => {
     await expect(page.locator('.fst-banner')).toHaveCount(0);
   });
 
+  test('works on a page with a strict Content-Security-Policy', async ({ page }) => {
+    // style-src 'self' blocks inline <style> elements; the toolbar uses a constructed stylesheet instead.
+    await page.route('/', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, headers: { ...response.headers(), 'content-security-policy': "style-src 'self'" } });
+    });
+    await page.goto('/');
+    const launcher = page.locator('.fst-launcher');
+    await expect(launcher).toBeVisible();
+    expect(await launcher.evaluate((element) => getComputedStyle(element).position)).toBe('fixed');
+  });
+
   test('nothing secret is stored in the browser', async ({ page }) => {
     await openToolbar(page);
     await flagRow(page, 'new_checkout').getByRole('switch').click();
