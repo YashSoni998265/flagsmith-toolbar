@@ -125,6 +125,20 @@ export function runSetupChecks(input: CheckInput): SetupIssue[] {
     });
   }
 
+  // Flagsmith counts an exposure under the variant's key. A variant without a key arrives
+  // with no variant at all, so Flagsmith can't tell which version the user saw.
+  for (const key of flagKeys) {
+    const flag = input.serverFlags[key]!;
+    if (flag.experiment?.inExperiment && flag.reason?.toUpperCase().startsWith('SPLIT') && !flag.variant) {
+      issues.push({
+        id: `variant-without-key:${key}`,
+        level: 'problem',
+        title: `"${key}"'s variant has no key, so its results can't be counted`,
+        detail: `This user sees "${String(flag.value)}" in "${flag.experiment.name}", but that variant has no key in Flagsmith, so their exposure arrives without a variant. Give every variant of "${key}" a key in Flagsmith.`,
+      });
+    }
+  }
+
   for (const row of input.experiments.filter((experiment) => experiment.state === 'missing')) {
     issues.push({
       id: `exposure-missing:${row.key}`,

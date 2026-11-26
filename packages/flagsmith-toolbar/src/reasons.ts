@@ -3,6 +3,8 @@ export const OVERRIDE_REASON = 'TOOLBAR_OVERRIDE';
 
 /** Flagsmith's name for the segment that holds identity overrides. */
 const IDENTITY_OVERRIDES_SEGMENT = 'identity_overrides';
+/** Flagsmith Experimentation enrols users through a hidden segment named like "experiment-1-rollout". */
+const EXPERIMENT_SEGMENT = /^experiment-\d+-rollout$/;
 
 export type ReasonKind =
   | 'static'
@@ -10,6 +12,7 @@ export type ReasonKind =
   | 'segment'
   | 'identity'
   | 'split'
+  | 'experiment'
   | 'override'
   | 'error'
   | 'missing'
@@ -70,6 +73,13 @@ export function explainReason(raw: string | null | undefined): Explanation {
           kind: 'identity',
           label: 'Set for this user',
           detail: 'An identity override in Flagsmith sets this flag for this exact user.',
+        };
+      }
+      if (segment && EXPERIMENT_SEGMENT.test(segment)) {
+        return {
+          kind: 'experiment',
+          label: 'Experiment: control group',
+          detail: "This user is in a running experiment, in its control group, so they see the original version.",
         };
       }
       return {

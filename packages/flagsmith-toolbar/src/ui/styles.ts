@@ -276,6 +276,7 @@ textarea.fst-input { resize: vertical; min-height: 64px; }
 .fst-reason--segment { background: var(--fst-blue-soft); color: var(--fst-blue); }
 .fst-reason--identity { background: var(--fst-pink-soft); color: var(--fst-pink); }
 .fst-reason--split { background: var(--fst-green-soft); color: var(--fst-green); }
+.fst-reason--experiment { background: var(--fst-accent-soft); color: var(--fst-accent); }
 .fst-reason--override { background: var(--fst-amber-soft); color: var(--fst-amber); }
 .fst-reason--error { background: var(--fst-red-soft); color: var(--fst-red); }
 .fst-details { padding: 0 12px 12px; border-top: 1px dashed var(--fst-border); }

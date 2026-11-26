@@ -47,3 +47,11 @@ describe('explainReason', () => {
     expect(explainReason('SOMETHING_NEW')).toMatchObject({ kind: 'other', label: 'SOMETHING_NEW' });
   });
 });
+
+describe('experiment reasons', () => {
+  it("explains Flagsmith's hidden experiment segment as the control group", async () => {
+    const { explainReason } = await import('../src/reasons');
+    expect(explainReason('TARGETING_MATCH; segment=experiment-1-rollout')).toMatchObject({ kind: 'experiment', label: 'Experiment: control group' });
+    expect(explainReason('TARGETING_MATCH; segment=experiment fans')).toMatchObject({ kind: 'segment', label: 'Segment: experiment fans' });
+  });
+});

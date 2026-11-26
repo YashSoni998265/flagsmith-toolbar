@@ -8,6 +8,7 @@ const flags: FlagMap = {
   pricing_layout: {
     enabled: true,
     value: 'annual_first',
+    variant: 'annual_first',
     reason: 'SPLIT; weight=50.0',
     experiment: { id: 1, name: 'Annual plan first', inExperiment: true },
   },
@@ -131,5 +132,20 @@ describe('experimentRows', () => {
     expect(state({ flags: notEnrolled })).toEqual(['not-enrolled']);
     const off = { pricing_layout: { ...flags.pricing_layout!, enabled: false } };
     expect(state({ flags: off })).toEqual(['disabled']);
+  });
+});
+
+describe('variant keys', () => {
+  it('flags an experiment variant without a key, because its exposures cannot be counted', () => {
+    const { variant: _ignored, ...unkeyed } = flags.pricing_layout!;
+    const issues = runSetupChecks(checkInput({ serverFlags: { ...flags, pricing_layout: unkeyed } }));
+    expect(issues.map((issue) => issue.id)).toEqual(['variant-without-key:pricing_layout']);
+    expect(issues[0]!.level).toBe('problem');
+  });
+
+  it('accepts keyed variants and the control group', () => {
+    expect(ids(checkInput())).toEqual([]);
+    const control = { ...flags, pricing_layout: { ...flags.pricing_layout!, reason: 'TARGETING_MATCH; segment=experiment-1-rollout', variant: 'control' } };
+    expect(ids(checkInput({ serverFlags: control }))).toEqual([]);
   });
 });
