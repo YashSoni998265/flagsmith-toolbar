@@ -51,7 +51,8 @@ const FEATURES = [
     default_enabled: true,
     initial_value: 'monthly_first',
     type: 'MULTIVARIATE',
-    multivariate_options: [{ type: 'unicode', string_value: 'annual_first', default_percentage_allocation: 50 }],
+    // The key is how Experimentation tells variants apart: exposures are counted under it.
+    multivariate_options: [{ type: 'unicode', string_value: 'annual_first', key: 'annual_first', default_percentage_allocation: 50 }],
   },
   {
     name: 'chai_of_the_day',
@@ -321,6 +322,18 @@ async function seedExperiment({ projectId, environmentKey, feature }) {
   const options = results((await request('GET', `/projects/${projectId}/features/${feature.id}/mv-options/`)).data);
   const variant = options.find((option) => option.string_value === EXPERIMENT.variant);
   if (!variant) throw new Error(`${EXPERIMENT.feature} has no "${EXPERIMENT.variant}" variant`);
+  if (!variant.key) {
+    // Without a key, exposures arrive with no variant and Experimentation can't count them.
+    // (This endpoint needs every field, even for a partial update.)
+    await request('PATCH', `/projects/${projectId}/features/${feature.id}/mv-options/${variant.id}/`, {
+      feature: feature.id,
+      type: variant.type,
+      string_value: variant.string_value,
+      default_percentage_allocation: variant.default_percentage_allocation,
+      key: EXPERIMENT.variant,
+    });
+    console.log(`  updated  variant key "${EXPERIMENT.variant}" on ${EXPERIMENT.feature}`);
+  }
 
   const experiment = await findOrCreate(
     `${base}/experiments/`,
