@@ -18,7 +18,8 @@
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "simulate": "node scripts/simulate-traffic.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
