@@ -64,6 +64,15 @@ FlagsmithToolbar.hide();
 
 Call `init` before or after `flagsmith.init()`. It works with React (`FlagsmithProvider`), plain JavaScript, or any framework that uses the Flagsmith JS SDK. A script-tag build (`dist/index.global.js`) puts `window.FlagsmithToolbar` on the page.
 
+To keep the toolbar out of your production bundle entirely, load it only in development:
+
+```ts
+if (import.meta.env.DEV) {
+  const { default: FlagsmithToolbar } = await import('flagsmith-toolbar');
+  FlagsmithToolbar.init(flagsmith, { personas });
+}
+```
+
 | Option | Default | What it does |
 | --- | --- | --- |
 | `enabled` | `true` | Set to `false` to turn the toolbar off, for example in production |
@@ -121,6 +130,8 @@ The panel is a small Preact app inside a Shadow DOM, so your page's styles and t
 - Your changes live only in your browser. "View as" and "Compare" use transient identities, so Flagsmith stores nothing (the demo confirmed this against the API).
 - While you preview, Experimentation events are held back, so they never reach your results.
 - It only uses the client-side environment key your app already has.
+- It never takes your app down: bad saved state is ignored, and if it can't start, it logs and steps aside.
+- It works on pages with a strict Content-Security-Policy, because it doesn't need inline styles.
 
 ## Project layout
 
@@ -132,9 +143,10 @@ The panel is a small Preact app inside a Shadow DOM, so your page's styles and t
 | [`scripts/seed.mjs`](scripts/seed.mjs) | Seeds the demo project through the Flagsmith API |
 
 ```sh
-pnpm test        # unit tests
+pnpm test        # unit and controller tests, run against the real Flagsmith JS SDK
 pnpm typecheck   # TypeScript, both packages
 pnpm build       # library (ESM, CJS, script tag, types) and demo
+pnpm e2e         # the testing guide in Chrome, Firefox, WebKit and two phones, against self-hosted Flagsmith
 ```
 
 ## Roadmap
