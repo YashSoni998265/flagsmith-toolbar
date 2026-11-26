@@ -1,0 +1,26 @@
+{
+  "name": "chai-shop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Demo shop for Flagsmith Toolbar, running on self-hosted Flagsmith.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@flagsmith/flagsmith": "^12.6.0",
+    "flagsmith-toolbar": "workspace:*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "typescript": "~6.0.3",
+    "vite": "^8.3.8"
+  }
+}
