@@ -1,0 +1,148 @@
+import type { ExperimentRow } from './experiments';
+import type { FlagMap, LoadingStateLike, ToolbarEvent } from './types';
+
+/**
+ * problem: something is broken or unsafe.
+ * warning: something works differently from what you probably expect.
+ * tip: worth knowing, but nothing to fix.
+ */
+export type IssueLevel = 'problem' | 'warning' | 'tip';
+
+export interface SetupIssue {
+  id: string;
+  level: IssueLevel;
+  title: string;
+  detail: string;
+  /** A short code fix, when there is one. */
+  fix?: string;
+}
+
+export interface CheckInput {
+  serverFlags: FlagMap;
+  reads: Record<string, number>;
+  environmentKey: string | null;
+  loadingState: LoadingStateLike | null | undefined;
+  identity: string | null;
+  events: ToolbarEvent[];
+  experiments: ExperimentRow[];
+}
+
+/** Edit distance between two strings, for "did you mean" suggestions. */
+export function levenshtein(a: string, b: string): number {
+  if (a === b) return 0;
+  let previous = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const current = [i];
+    for (let j = 1; j <= b.length; j++) {
+      current[j] = Math.min(previous[j]! + 1, current[j - 1]! + 1, previous[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    previous = current;
+  }
+  return previous[b.length]!;
+}
+
+/** The existing flag a mistyped key most likely meant, if one is close enough. */
+export function closestKey(key: string, candidates: string[]): string | null {
+  const limit = Math.max(2, Math.floor(key.length / 4));
+  let best: string | null = null;
+  let bestDistance = Infinity;
+  for (const candidate of candidates) {
+    const distance = levenshtein(key, candidate);
+    if (distance < bestDistance) {
+      best = candidate;
+      bestDistance = distance;
+    }
+  }
+  return bestDistance <= limit ? best : null;
+}
+
+const list = (keys: string[]) => keys.map((key) => `"${key}"`).join(', ');
+
+/** Checks the page's Flagsmith setup for common mistakes. Problems come first. */
+export function runSetupChecks(input: CheckInput): SetupIssue[] {
+  const issues: SetupIssue[] = [];
+  const source = input.loadingState?.source;
+  const fromServer = source === 'SERVER';
+  const flagKeys = Object.keys(input.serverFlags);
+
+  if (input.environmentKey?.startsWith('ser.')) {
+    issues.push({
+      id: 'server-key',
+      level: 'problem',
+      title: 'A server-side key is in the browser',
+      detail:
+        'Server-side keys start with "ser." and are meant for your backend. Anyone can read this one in the page. Use the environment\'s client-side key instead, and rotate this one.',
+    });
+  }
+
+  if (fromServer && flagKeys.length > 0) {
+    const unknown = Object.keys(input.reads)
+      .filter((key) => !(key in input.serverFlags))
+      .sort();
+    for (const key of unknown) {
+      const guess = closestKey(key, flagKeys);
+      issues.push({
+        id: `unknown-flag:${key}`,
+        level: 'problem',
+        title: `This page reads "${key}", which isn't in Flagsmith`,
+        detail: guess
+          ? `There's no flag called "${key}", so it's always off. Did you mean "${guess}"?`
+          : `There's no flag called "${key}" in this environment, so it's always off. Create it in Flagsmith, or remove it from the code.`,
+      });
+    }
+  }
+
+  const error = input.loadingState?.error;
+  if (!input.loadingState?.isFetching && (error || source === 'CACHE' || source === 'DEFAULT_FLAGS')) {
+    const from = source === 'CACHE' ? 'your browser cache' : 'the default flags in your code';
+    issues.push({
+      id: 'not-from-server',
+      level: 'warning',
+      title: "These flags didn't come from Flagsmith",
+      detail: `The page is using flags from ${from}${error ? ` because Flagsmith couldn't be reached (${error instanceof Error ? error.message : String(error)})` : ''}.`,
+    });
+  }
+
+  if (fromServer && flagKeys.length > 0 && flagKeys.every((key) => !input.serverFlags[key]!.reason)) {
+    issues.push({
+      id: 'no-reasons',
+      level: 'warning',
+      title: "Flagsmith didn't say why flags have their values",
+      detail: 'Reasons need Flagsmith 2.295 or newer and @flagsmith/flagsmith 12.6 or newer. Everything else in the toolbar still works.',
+      fix: 'npm install @flagsmith/flagsmith@latest',
+    });
+  }
+
+  const dropped = [...new Set(input.events.filter((event) => event.status === 'off').map((event) => event.name))];
+  if (dropped.length > 0) {
+    issues.push({
+      id: 'events-off',
+      level: 'warning',
+      title: 'Events are tracked, but never sent',
+      detail: `The page tracked ${list(dropped)}, but Flagsmith was started without enableEvents, so Experimentation never sees them.`,
+      fix: 'flagsmith.init({ environmentID, enableEvents: true })',
+    });
+  }
+
+  for (const row of input.experiments.filter((experiment) => experiment.state === 'missing')) {
+    issues.push({
+      id: `exposure-missing:${row.key}`,
+      level: 'warning',
+      title: `"${row.key}" is in an experiment, but no exposure was recorded`,
+      detail: `This user sees "${String(row.value)}" from "${row.name}", but the page never records that they saw it, so they won't be counted in the results. Read the flag with getExperimentFlag, or useExperiment in React.`,
+      fix: `flagsmith.getExperimentFlag('${row.key}')`,
+    });
+  }
+
+  if (!input.identity) {
+    issues.push({
+      id: 'anonymous',
+      level: 'tip',
+      title: 'No user is identified',
+      detail: "Segments, percentage splits and experiments only apply to identified users, so an anonymous visitor always gets the defaults. Use View as to test them.",
+    });
+  }
+
+  const order: Record<IssueLevel, number> = { problem: 0, warning: 1, tip: 2 };
+  return issues.sort((a, b) => order[a.level] - order[b.level]);
+}

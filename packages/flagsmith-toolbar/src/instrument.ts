@@ -1,13 +1,18 @@
 import { applyOverrides, normalizeKey } from './overrides';
-import type { FlagMap, FlagsmithLike, Overrides, ToolbarEvent } from './types';
+import type { EventStatus, FlagMap, FlagsmithLike, Overrides, ToolbarEvent } from './types';
 
 export interface InstrumentHooks {
-  /** Flagsmith delivered new flags (initial load, identity change, polling). */
+  /** Flagsmith delivered new flags (initial load, identity change, refresh, polling). */
   onServerFlags(flags: FlagMap): void;
   /** The app read a flag through hasFeature, getValue or getExperimentFlag. */
   onRead(key: string): void;
-  /** The app sent an Experimentation event. */
+  /** The app tracked an Experimentation event or exposure. */
   onEvent(event: Omit<ToolbarEvent, 'id' | 'at'>): void;
+  /**
+   * True while you are previewing (viewing as someone else, or with a changed flag).
+   * Events are then held back instead of sent, so test visits never count in real results.
+   */
+  holdBack(): boolean;
 }
 
 export interface Instrumentation {
@@ -19,6 +24,7 @@ export interface Instrumentation {
 }
 
 type AnyFn = (...args: any[]) => any;
+type TrackOptions = { identifier?: string | null; value?: unknown } & Record<string, unknown>;
 
 /**
  * Connects the toolbar to a Flagsmith SDK instance without changing the app's code.
@@ -27,6 +33,9 @@ type AnyFn = (...args: any[]) => any;
  * getAllFlags all read from it. Replacing that field with a getter lets the
  * toolbar layer your changes on top, while Flagsmith keeps writing the real
  * flags through the setter.
+ *
+ * The event methods are wrapped too. getExperimentFlag records its exposure
+ * through trackExposureEvent, so every exposure passes through one place.
  */
 export function instrument(flagsmith: FlagsmithLike, hooks: InstrumentHooks): Instrumentation {
   const sdk = flagsmith as FlagsmithLike & Record<string, any>;
@@ -50,8 +59,8 @@ export function instrument(flagsmith: FlagsmithLike, hooks: InstrumentHooks): In
     originals[name] = original;
     sdk[name] = make(original);
   };
-  const identity = () => sdk.identity ?? null;
-  const sent = () => sdk.eventsEnabled === true;
+  const identity = (): string | null => sdk.getContext?.()?.identity?.identifier ?? sdk.identity ?? null;
+  const eventsOn = () => sdk.eventsEnabled === true;
 
   wrap('hasFeature', (original) => (key: string, ...rest: unknown[]) => {
     hooks.onRead(normalizeKey(String(key)));
@@ -65,24 +74,26 @@ export function instrument(flagsmith: FlagsmithLike, hooks: InstrumentHooks): In
     hooks.onRead(normalizeKey(String(key)));
     return original.call(sdk, key);
   });
-  wrap('trackEvent', (original) => (event: string, opts?: Record<string, unknown>) => {
-    hooks.onEvent({
-      kind: 'event',
-      name: String(event),
-      value: opts?.value,
-      identifier: (opts?.identifier as string) ?? identity(),
-      sent: sent(),
-    });
+  wrap('trackEvent', (original) => (event: string, opts?: TrackOptions) => {
+    const held = hooks.holdBack();
+    const status: EventStatus = held ? 'held' : eventsOn() ? 'sent' : 'off';
+    hooks.onEvent({ kind: 'event', name: String(event), value: opts?.value, identifier: opts?.identifier ?? identity(), status });
+    if (held) return undefined;
     return original.call(sdk, event, opts);
   });
-  wrap('trackExposureEvent', (original) => (featureName: string, opts?: Record<string, unknown>) => {
+  wrap('trackExposureEvent', (original) => (featureName: string, opts?: TrackOptions) => {
+    const held = hooks.holdBack();
+    const who = opts?.identifier ?? identity();
+    const status: EventStatus = held ? 'held' : !eventsOn() ? 'off' : !who ? 'no-identity' : 'sent';
     hooks.onEvent({
       kind: 'exposure',
       name: String(featureName),
+      key: normalizeKey(String(featureName)),
       value: opts?.value,
-      identifier: (opts?.identifier as string) ?? identity(),
-      sent: sent(),
+      identifier: who,
+      status,
     });
+    if (held) return undefined;
     return original.call(sdk, featureName, opts);
   });
 

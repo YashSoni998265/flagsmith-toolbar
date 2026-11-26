@@ -61,15 +61,35 @@ export interface ToolbarOptions {
   storageKey?: string;
 }
 
+/**
+ * What happened to an event the app tracked.
+ * - sent: handed to the SDK, which sends it to Flagsmith.
+ * - held: held back by the toolbar because you were previewing, so test visits never count.
+ * - off: dropped by the SDK because it was started without enableEvents.
+ * - no-identity: an exposure dropped by the SDK because no user was identified.
+ */
+export type EventStatus = 'sent' | 'held' | 'off' | 'no-identity';
+
 export interface ToolbarEvent {
   id: number;
   at: number;
   kind: 'exposure' | 'event';
+  /** The event name, or the flag name for an exposure. */
   name: string;
+  /** For exposures, the flag key as the SDK stores it. */
+  key?: string;
   value?: unknown;
   identifier?: string | null;
-  /** False when the SDK drops the event because it was started without enableEvents. */
-  sent: boolean;
+  status: EventStatus;
+}
+
+/** The SDK's loading state (`flagsmith.loadingState`). */
+export interface LoadingStateLike {
+  isLoading?: boolean;
+  isFetching?: boolean;
+  error?: unknown;
+  /** Where the current flags came from: "NONE", "DEFAULT_FLAGS", "CACHE" or "SERVER". */
+  source?: string;
 }
 
 export interface TraitContext {
@@ -98,7 +118,11 @@ export interface FlagsmithLike {
   api?: string | null;
   identity?: string | null;
   initialised?: boolean;
-  loadingState?: unknown;
+  loadingState?: LoadingStateLike | null;
+  /** Extra request headers the app configured, reused when comparing users. */
+  headers?: Record<string, string> | null;
+  /** Fetches the latest flags from Flagsmith. */
+  getFlags?(): Promise<unknown>;
   /** True when the SDK was started with enableEvents and sends Experimentation events. */
   readonly eventsEnabled?: boolean;
   getAllFlags(): FlagMap | null | undefined;

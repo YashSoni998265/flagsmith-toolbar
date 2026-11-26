@@ -1,13 +1,18 @@
+import { runSetupChecks, type SetupIssue } from './checks';
+import { fetchFlagsFor, flagsMatch } from './compare';
+import { EXPOSURE_GRACE_MS, experimentRows, exposureKey, type ExperimentRow } from './experiments';
 import { instrument, type Instrumentation } from './instrument';
 import { applyOverrides, changedKeys, withOverride, withoutOverride } from './overrides';
 import { cloneContext, personaContext } from './personas';
 import { buildPreviewUrl, readPreviewFromUrl, stripPreviewFromUrl } from './preview-link';
 import { buildBugReport } from './snapshot';
-import { loadSaved, save, Store, type FlagFilter, type Tab, type ToolbarState } from './store';
-import type { EvaluationContextLike, FlagMap, FlagOverride, FlagValue, FlagsmithLike, Overrides, Persona, ToolbarOptions } from './types';
+import { loadSaved, save, Store, type CompareSubject, type FlagFilter, type Tab, type ToolbarState } from './store';
+import type { EvaluationContextLike, FlagMap, FlagOverride, FlagValue, FlagsmithLike, Overrides, Persona, ToolbarEvent, ToolbarOptions } from './types';
 import { mountUI } from './ui/mount';
 
 const MAX_EVENTS = 50;
+/** How long a flag stays highlighted after it changed in Flagsmith. */
+const CHANGED_HIGHLIGHT_MS = 6000;
 
 export interface ConnectionInfo {
   apiUrl: string | null;
@@ -62,6 +67,12 @@ export class ToolbarController {
   private eventId = 0;
   private readonly cleanups: Array<() => void> = [];
   private destroyed = false;
+  /** Who the last flags from Flagsmith were for, to tell a refresh apart from a user switch. */
+  private lastFlagsFor: string | null | undefined = undefined;
+  private clockTimer: ReturnType<typeof setTimeout> | null = null;
+  private highlightTimer: ReturnType<typeof setTimeout> | null = null;
+  private statusTimer: ReturnType<typeof setTimeout> | null = null;
+  private compareRun = 0;
 
   constructor(
     readonly flagsmith: FlagsmithLike,
@@ -87,19 +98,28 @@ export class ToolbarController {
       personaStatus: 'idle',
       personaError: null,
       events: [],
+      exposures: {},
       welcomeDismissed: saved.welcomeDismissed ?? false,
       sharedPreview: Boolean(shared),
+      setupOpen: false,
+      changedInFlagsmith: {},
+      refreshStatus: 'idle',
+      compareA: 'page',
+      compareB: options.personas?.length ? 'persona:0' : 'anonymous',
+      compareStatus: 'idle',
+      compareError: null,
+      compareResult: null,
+      clock: Date.now(),
     });
 
     this.instrumentation = instrument(flagsmith, {
-      onServerFlags: (flags) => this.store.set({ serverFlags: { ...flags } }),
+      onServerFlags: (flags) => this.receiveServerFlags(flags),
       onRead: (key) => this.recordRead(key),
-      onEvent: (event) =>
-        this.store.set((state) => ({
-          events: [{ ...event, id: ++this.eventId, at: Date.now() }, ...state.events].slice(0, MAX_EVENTS),
-        })),
+      onEvent: (event) => this.recordEvent(event),
+      holdBack: () => this.isPreviewing(),
     });
     this.instrumentation.setOverrides(this.store.get().overrides);
+    this.lastFlagsFor = this.currentIdentity();
     this.store.set({ serverFlags: { ...this.instrumentation.serverFlags() } });
     this.cleanups.push(this.store.subscribe(() => this.scheduleSave()));
   }
@@ -155,6 +175,35 @@ export class ToolbarController {
 
   dismissWelcome(): void {
     this.store.set({ welcomeDismissed: true });
+  }
+
+  toggleSetup(): void {
+    this.store.set((state) => ({ setupOpen: !state.setupOpen }));
+  }
+
+  /** True while you are viewing as someone else or have changed a flag. Events are held back then. */
+  isPreviewing(): boolean {
+    const { persona, overrides } = this.store.get();
+    return Boolean(persona) || Object.keys(overrides).length > 0;
+  }
+
+  /** The identity Flagsmith is evaluating flags for right now, or null for an anonymous visitor. */
+  currentIdentity(): string | null {
+    return this.flagsmith.getContext?.()?.identity?.identifier ?? this.flagsmith.identity ?? null;
+  }
+
+  /** Fetches the latest flags from Flagsmith, so a change made in the dashboard shows up without a reload. */
+  async refresh(): Promise<void> {
+    if (!this.flagsmith.getFlags) return;
+    const started = Date.now();
+    this.store.set({ refreshStatus: 'loading' });
+    try {
+      await this.flagsmith.getFlags();
+      const changed = Object.values(this.store.get().changedInFlagsmith).some((at) => at >= started);
+      this.flashStatus(changed ? 'updated' : 'unchanged');
+    } catch {
+      this.flashStatus('error');
+    }
   }
 
   // Flags ------------------------------------------------------------------
@@ -264,6 +313,85 @@ export class ToolbarController {
     });
   }
 
+  // Compare ----------------------------------------------------------------
+
+  /** The users the Compare tab can pick from. */
+  compareSubjects(): Array<{ id: CompareSubject; label: string }> {
+    const personas = this.options.personas ?? [];
+    return [
+      { id: 'page', label: this.subjectLabel('page') },
+      { id: 'anonymous', label: this.subjectLabel('anonymous') },
+      ...personas.map((_, index) => ({ id: `persona:${index}`, label: this.subjectLabel(`persona:${index}`) })),
+    ];
+  }
+
+  subjectLabel(subject: CompareSubject): string {
+    if (subject === 'page') {
+      const { persona } = this.store.get();
+      const who = persona ? persona.name.split('·')[0]!.trim() : this.flagsmith.identity;
+      return who ? `This page · ${who}` : 'This page';
+    }
+    if (subject === 'anonymous') return 'Anonymous visitor';
+    return this.personaFor(subject)?.name ?? 'Unknown user';
+  }
+
+  /** Compares two users' flags. Each one is evaluated live by Flagsmith; nothing is saved. */
+  async compare(a: CompareSubject, b: CompareSubject): Promise<void> {
+    const run = ++this.compareRun;
+    this.store.set({ compareA: a, compareB: b, compareStatus: 'loading', compareError: null });
+    try {
+      const [flagsA, flagsB] = await Promise.all([this.flagsFor(a), this.flagsFor(b)]);
+      if (run !== this.compareRun || this.destroyed) return;
+      this.store.set({ compareStatus: 'done', compareResult: { a: flagsA, b: flagsB, at: Date.now() } });
+    } catch (error) {
+      if (run !== this.compareRun || this.destroyed) return;
+      this.store.set({ compareStatus: 'error', compareError: `Flagsmith could not evaluate these users: ${errorMessage(error)}` });
+    }
+  }
+
+  private personaFor(subject: CompareSubject): Persona | undefined {
+    const index = Number(subject.split(':')[1]);
+    return subject.startsWith('persona:') ? this.options.personas?.[index] : undefined;
+  }
+
+  private async flagsFor(subject: CompareSubject): Promise<FlagMap> {
+    if (subject === 'page') return this.effectiveFlags();
+    const { apiUrl, environmentKey } = this.connection();
+    if (!apiUrl || !environmentKey) throw new Error('the SDK has not connected to Flagsmith yet');
+    const persona = subject === 'anonymous' ? null : this.personaFor(subject);
+    if (persona === undefined) throw new Error('that user no longer exists');
+    return fetchFlagsFor(persona, { api: apiUrl, environmentKey, headers: this.flagsmith.headers ?? null });
+  }
+
+  // Experiments and setup ------------------------------------------------------
+
+  /** The experiments behind this page's flags, for the user Flagsmith is evaluating right now. */
+  experiments(): ExperimentRow[] {
+    const { serverFlags, reads, exposures, clock } = this.store.get();
+    return experimentRows({
+      flags: serverFlags,
+      reads,
+      exposures,
+      identity: this.currentIdentity(),
+      eventsEnabled: this.flagsmith.eventsEnabled === true,
+      now: Math.max(clock, Date.now()),
+    });
+  }
+
+  /** Common setup mistakes on this page. */
+  setupIssues(): SetupIssue[] {
+    const { serverFlags, reads, events } = this.store.get();
+    return runSetupChecks({
+      serverFlags,
+      reads,
+      environmentKey: this.connection().environmentKey,
+      loadingState: this.flagsmith.loadingState,
+      identity: this.currentIdentity(),
+      events,
+      experiments: this.experiments(),
+    });
+  }
+
   connection(): ConnectionInfo {
     const apiUrl = this.flagsmith.api ?? null;
     let host: string | null = null;
@@ -295,8 +423,50 @@ export class ToolbarController {
   destroy(): void {
     this.destroyed = true;
     for (const cleanup of this.cleanups.splice(0)) cleanup();
-    if (this.saveTimer) clearTimeout(this.saveTimer);
+    for (const timer of [this.saveTimer, this.clockTimer, this.highlightTimer, this.statusTimer]) if (timer) clearTimeout(timer);
     this.instrumentation.restore();
+  }
+
+  private receiveServerFlags(flags: FlagMap): void {
+    const before = this.store.get().serverFlags;
+    const who = this.currentIdentity();
+    // Same user as last time, so any difference was made in Flagsmith (a refresh or polling),
+    // not by switching users. Those flags are highlighted for a few seconds.
+    const sameUser = who === this.lastFlagsFor && Object.keys(before).length > 0;
+    this.lastFlagsFor = who;
+    const changed = sameUser ? Object.keys({ ...before, ...flags }).filter((key) => !flagsMatch(before[key], flags[key])) : [];
+    const now = Date.now();
+    this.store.set((state) => ({
+      serverFlags: { ...flags },
+      changedInFlagsmith: changed.length ? { ...state.changedInFlagsmith, ...Object.fromEntries(changed.map((key) => [key, now])) } : state.changedInFlagsmith,
+    }));
+    if (changed.length) {
+      if (this.highlightTimer) clearTimeout(this.highlightTimer);
+      this.highlightTimer = setTimeout(() => this.store.set({ changedInFlagsmith: {} }), CHANGED_HIGHLIGHT_MS);
+    }
+    this.tickLater();
+  }
+
+  private recordEvent(event: Omit<ToolbarEvent, 'id' | 'at'>): void {
+    const full: ToolbarEvent = { ...event, id: ++this.eventId, at: Date.now() };
+    this.store.set((state) => ({
+      events: [full, ...state.events].slice(0, MAX_EVENTS),
+      exposures: full.kind === 'exposure' && full.key ? { ...state.exposures, [exposureKey(full.key, full.identifier)]: full } : state.exposures,
+    }));
+  }
+
+  private flashStatus(status: ToolbarState['refreshStatus']): void {
+    this.store.set({ refreshStatus: status });
+    if (this.statusTimer) clearTimeout(this.statusTimer);
+    this.statusTimer = setTimeout(() => this.store.set({ refreshStatus: 'idle' }), 2500);
+  }
+
+  /** Re-renders once the exposure grace period has passed, so a missing exposure shows up. */
+  private tickLater(): void {
+    if (this.clockTimer) clearTimeout(this.clockTimer);
+    this.clockTimer = setTimeout(() => {
+      if (!this.destroyed) this.store.set({ clock: Date.now() });
+    }, EXPOSURE_GRACE_MS + 100);
   }
 
   private recordRead(key: string): void {
@@ -310,6 +480,7 @@ export class ToolbarController {
         const pending = this.pendingReads;
         this.pendingReads = {};
         this.store.set((state) => ({ reads: { ...state.reads, ...pending } }));
+        this.tickLater();
       });
     }
   }

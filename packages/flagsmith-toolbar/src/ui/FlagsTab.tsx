@@ -68,6 +68,7 @@ export function FlagsTab({ controller, state, flags }: Props) {
               flag={flags[key]!}
               server={state.serverFlags[key]}
               changed={key in state.overrides}
+              fresh={key in state.changedInFlagsmith}
               used={key in state.reads}
               expanded={state.expanded === key}
             />
@@ -95,9 +96,10 @@ function Welcome({ controller }: { controller: ToolbarController }) {
           <strong>Try the other side:</strong> flip a flag. Only you see the change.
         </li>
         <li>
-          <strong>View as:</strong> see the page the way another user sees it.
+          <strong>View as and Compare:</strong> see the page as another user, or compare two users side by side.
         </li>
       </ol>
+      <p class="fst-welcome-note">The badge at the top checks your Flagsmith setup for common mistakes.</p>
       <button class="fst-btn fst-btn--primary" onClick={() => controller.dismissWelcome()}>
         Got it
       </button>
@@ -128,19 +130,22 @@ interface RowProps {
   flag: ToolbarFlag;
   server: ToolbarFlag | undefined;
   changed: boolean;
+  /** The value just changed in Flagsmith (seen on a refresh). */
+  fresh: boolean;
   used: boolean;
   expanded: boolean;
 }
 
-function FlagRow({ controller, flagKey, flag, server, changed, used, expanded }: RowProps) {
+function FlagRow({ controller, flagKey, flag, server, changed, fresh, used, expanded }: RowProps) {
   const why = explainReason(flag.reason);
   return (
-    <li class={`fst-flag${changed ? ' is-changed' : ''}`}>
+    <li class={`fst-flag${changed ? ' is-changed' : ''}${fresh ? ' is-fresh' : ''}`}>
       <div class="fst-flag-main">
         <button class="fst-flag-summary" aria-expanded={expanded} onClick={() => controller.toggleExpanded(flagKey)}>
           <span class="fst-flag-name">
             {used && <span class="fst-used" title="Used on this page" />}
             <code>{flagKey}</code>
+            {fresh && <span class="fst-fresh">Changed in Flagsmith</span>}
           </span>
           <span class="fst-flag-meta">
             <span class={`fst-reason fst-reason--${why.kind}`} title={why.detail}>
@@ -156,7 +161,7 @@ function FlagRow({ controller, flagKey, flag, server, changed, used, expanded }:
   );
 }
 
-function FlagDetails({ controller, flagKey, flag, server, changed }: Omit<RowProps, 'used' | 'expanded'>) {
+function FlagDetails({ controller, flagKey, flag, server, changed }: Omit<RowProps, 'used' | 'expanded' | 'fresh'>) {
   const [copied, setCopied] = useState(false);
   const why = explainReason(flag.reason);
   const serverWhy = explainReason(server?.reason);
@@ -175,6 +180,15 @@ function FlagDetails({ controller, flagKey, flag, server, changed }: Omit<RowPro
       {server?.reason && (
         <p class="fst-raw" title="The reason exactly as Flagsmith sent it">
           <code>{server.reason}</code>
+        </p>
+      )}
+      {server?.experiment && (
+        <p class="fst-muted">
+          Experiment <strong>{server.experiment.name}</strong>:{' '}
+          {server.experiment.inExperiment ? 'this user is in it.' : "this user isn't enrolled."}{' '}
+          <button class="fst-link-btn" onClick={() => controller.setTab('experiments')}>
+            See exposures
+          </button>
         </p>
       )}
       <ValueEditor controller={controller} flagKey={flagKey} flag={flag} />

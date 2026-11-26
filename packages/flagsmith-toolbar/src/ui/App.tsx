@@ -2,10 +2,12 @@ import { useEffect } from 'preact/hooks';
 import type { ToolbarController } from '../controller';
 import { formatHotkey } from '../controller';
 import type { Tab, ToolbarState } from '../store';
-import { EventsTab } from './EventsTab';
+import { CompareTab } from './CompareTab';
+import { ExperimentsTab } from './ExperimentsTab';
 import { FlagsTab } from './FlagsTab';
 import { useStore } from './hooks';
-import { CloseIcon, FlagIcon } from './icons';
+import { CloseIcon, FlagIcon, RefreshIcon } from './icons';
+import { SetupChip, SetupList } from './SetupCheck';
 import { ShareTab } from './ShareTab';
 import { ViewAsTab } from './ViewAsTab';
 
@@ -93,15 +95,26 @@ function Banner({ controller, state, changed }: Props & { state: ToolbarState; c
   );
 }
 
+const REFRESH_TEXT: Record<ToolbarState['refreshStatus'], string> = {
+  idle: '',
+  loading: 'Getting the latest flags from Flagsmith…',
+  updated: 'Updated: the highlighted flags changed in Flagsmith.',
+  unchanged: 'Up to date: nothing changed in Flagsmith.',
+  error: "Couldn't reach Flagsmith. Try again in a moment.",
+};
+
 function Panel({ controller, state }: Props & { state: ToolbarState }) {
   const connection = controller.connection();
   const flags = controller.effectiveFlags();
   const flagCount = Object.keys(flags).length;
-  const tabs: Array<[Tab, string]> = [
-    ['flags', flagCount ? `Flags (${flagCount})` : 'Flags'],
-    ['viewas', 'View as'],
-    ['share', 'Share'],
-    ['events', state.events.length ? `Events (${state.events.length})` : 'Events'],
+  const issues = controller.setupIssues();
+  const needsAttention = controller.experiments().some((row) => row.state === 'missing' || row.state === 'events-off');
+  const tabs: Array<[Tab, string, boolean]> = [
+    ['flags', flagCount ? `Flags (${flagCount})` : 'Flags', false],
+    ['viewas', 'View as', false],
+    ['compare', 'Compare', false],
+    ['share', 'Share', false],
+    ['experiments', 'Experiments', needsAttention],
   ];
   return (
     <section
@@ -117,9 +130,23 @@ function Panel({ controller, state }: Props & { state: ToolbarState }) {
           <FlagIcon />
           <span>Flagsmith Toolbar</span>
         </div>
-        <button class="fst-icon-btn" aria-label="Close toolbar" title={`Close (${formatHotkey(controller.options.hotkey)})`} onClick={() => controller.close()}>
-          <CloseIcon />
-        </button>
+        <div class="fst-header-actions">
+          {flagCount > 0 && <SetupChip controller={controller} issues={issues} open={state.setupOpen} />}
+          {controller.flagsmith.getFlags && (
+            <button
+              class={`fst-icon-btn${state.refreshStatus === 'loading' ? ' is-spinning' : ''}`}
+              aria-label="Get the latest flags from Flagsmith"
+              title="Get the latest flags from Flagsmith"
+              disabled={state.refreshStatus === 'loading'}
+              onClick={() => void controller.refresh()}
+            >
+              <RefreshIcon />
+            </button>
+          )}
+          <button class="fst-icon-btn" aria-label="Close toolbar" title={`Close (${formatHotkey(controller.options.hotkey)})`} onClick={() => controller.close()}>
+            <CloseIcon />
+          </button>
+        </div>
       </header>
       <div class="fst-connection" title={connection.apiUrl ?? 'Not connected yet'}>
         <span class={`fst-dot${flagCount ? ' fst-dot--ok' : ''}`} />
@@ -133,18 +160,26 @@ function Panel({ controller, state }: Props & { state: ToolbarState }) {
           </code>
         )}
       </div>
+      {state.refreshStatus !== 'idle' && (
+        <p class={`fst-refresh fst-refresh--${state.refreshStatus}`} role="status">
+          {REFRESH_TEXT[state.refreshStatus]}
+        </p>
+      )}
       <nav class="fst-tabs" role="tablist" aria-label="Toolbar sections">
-        {tabs.map(([id, label]) => (
+        {tabs.map(([id, label, attention]) => (
           <button role="tab" aria-selected={state.tab === id} class={`fst-tab${state.tab === id ? ' is-active' : ''}`} onClick={() => controller.setTab(id)}>
             {label}
+            {attention && <span class="fst-tab-dot" aria-label="needs attention" />}
           </button>
         ))}
       </nav>
       <div class="fst-body">
+        {state.setupOpen && <SetupList controller={controller} issues={issues} />}
         {state.tab === 'flags' && <FlagsTab controller={controller} state={state} flags={flags} />}
         {state.tab === 'viewas' && <ViewAsTab controller={controller} state={state} />}
+        {state.tab === 'compare' && <CompareTab controller={controller} state={state} />}
         {state.tab === 'share' && <ShareTab controller={controller} state={state} />}
-        {state.tab === 'events' && <EventsTab state={state} />}
+        {state.tab === 'experiments' && <ExperimentsTab controller={controller} state={state} />}
       </div>
       <footer class="fst-footer">
         <span>

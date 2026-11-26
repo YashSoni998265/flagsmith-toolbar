@@ -1,7 +1,18 @@
 import type { FlagMap, Overrides, Persona, ToolbarEvent } from './types';
 
-export type Tab = 'flags' | 'viewas' | 'share' | 'events';
+export type Tab = 'flags' | 'viewas' | 'compare' | 'share' | 'experiments';
 export type FlagFilter = 'all' | 'page' | 'changed';
+
+const TABS: Tab[] = ['flags', 'viewas', 'compare', 'share', 'experiments'];
+
+/** Who the Compare tab compares: "page" (what you see now), "anonymous", or "persona:<index>". */
+export type CompareSubject = string;
+
+export interface CompareResult {
+  a: FlagMap;
+  b: FlagMap;
+  at: number;
+}
 
 export interface ToolbarState {
   open: boolean;
@@ -18,9 +29,23 @@ export interface ToolbarState {
   personaStatus: 'idle' | 'loading' | 'error';
   personaError: string | null;
   events: ToolbarEvent[];
+  /** The latest exposure per flag and user, keyed by exposureKey(). */
+  exposures: Record<string, ToolbarEvent>;
   welcomeDismissed: boolean;
   /** The page was opened from a shared preview link. */
   sharedPreview: boolean;
+  /** The setup check list is open. */
+  setupOpen: boolean;
+  /** Flags whose value changed in Flagsmith on the last refresh, with the time it was noticed. */
+  changedInFlagsmith: Record<string, number>;
+  refreshStatus: 'idle' | 'loading' | 'updated' | 'unchanged' | 'error';
+  compareA: CompareSubject;
+  compareB: CompareSubject;
+  compareStatus: 'idle' | 'loading' | 'done' | 'error';
+  compareError: string | null;
+  compareResult: CompareResult | null;
+  /** Bumped by a timer so time-based checks (like a missing exposure) update on screen. */
+  clock: number;
 }
 
 type Listener = () => void;
@@ -62,7 +87,11 @@ export interface SavedState {
 export function loadSaved(key: string): SavedState {
   try {
     const raw = window.localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as SavedState) : {};
+    const saved: Omit<SavedState, 'tab'> & { tab?: string } = raw ? JSON.parse(raw) : {};
+    // Version 0.1 called the experiments tab "events".
+    if (saved.tab === 'events') saved.tab = 'experiments';
+    if (saved.tab && !TABS.includes(saved.tab as Tab)) delete saved.tab;
+    return saved as SavedState;
   } catch {
     return {};
   }
