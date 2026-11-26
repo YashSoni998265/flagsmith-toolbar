@@ -1,0 +1,167 @@
+import { useEffect } from 'preact/hooks';
+import type { ToolbarController } from '../controller';
+import { formatHotkey } from '../controller';
+import type { Tab, ToolbarState } from '../store';
+import { EventsTab } from './EventsTab';
+import { FlagsTab } from './FlagsTab';
+import { useStore } from './hooks';
+import { CloseIcon, FlagIcon } from './icons';
+import { ShareTab } from './ShareTab';
+import { ViewAsTab } from './ViewAsTab';
+
+interface Props {
+  controller: ToolbarController;
+}
+
+const shortKey = (key: string) => (key.length > 10 ? `${key.slice(0, 6)}…` : key);
+
+/** Below this width the panel floats over the page even in "push" mode. */
+const PUSH_MIN_WIDTH = 900;
+/** Panel width plus its margin and a gap. */
+const PANEL_SPACE = '424px';
+
+/**
+ * Marks <html data-flagsmith-toolbar="open|closed"> so apps can style around the
+ * toolbar, and in "push" mode makes room for the open panel on wide screens.
+ */
+function useHostLayout(controller: ToolbarController, open: boolean) {
+  const { layout, position } = controller.options;
+  useEffect(() => {
+    const html = document.documentElement;
+    html.dataset.flagsmithToolbar = open ? 'open' : 'closed';
+    if (layout !== 'push' || !open) return;
+    const property = position === 'left' ? 'padding-left' : 'padding-right';
+    const previous = html.style.getPropertyValue(property);
+    const restore = () => (previous ? html.style.setProperty(property, previous) : html.style.removeProperty(property));
+    const apply = () => (window.innerWidth >= PUSH_MIN_WIDTH ? html.style.setProperty(property, PANEL_SPACE) : restore());
+    apply();
+    window.addEventListener('resize', apply);
+    return () => {
+      window.removeEventListener('resize', apply);
+      restore();
+    };
+  }, [open, layout, position]);
+  useEffect(() => () => void delete document.documentElement.dataset.flagsmithToolbar, []);
+}
+
+export function App({ controller }: Props) {
+  const state = useStore(controller.store);
+  const changed = Object.keys(state.overrides).length;
+  const previewing = Boolean(state.persona) || changed > 0;
+  useHostLayout(controller, state.open);
+  const pushed = controller.options.layout === 'push' && state.open && window.innerWidth >= PUSH_MIN_WIDTH;
+  return (
+    <div class={`fst${controller.options.position === 'left' ? ' fst--left' : ''}${pushed ? ' fst--pushed' : ''}`}>
+      {previewing && <Banner controller={controller} state={state} changed={changed} />}
+      {state.open ? <Panel controller={controller} state={state} /> : <Launcher controller={controller} changed={changed} />}
+    </div>
+  );
+}
+
+function Launcher({ controller, changed }: Props & { changed: number }) {
+  return (
+    <button
+      class="fst-launcher"
+      onClick={() => controller.open()}
+      title={`Flagsmith Toolbar (${formatHotkey(controller.options.hotkey)})`}
+      aria-label="Open Flagsmith Toolbar"
+    >
+      <FlagIcon />
+      <span>Flags</span>
+      {changed > 0 && (
+        <span class="fst-badge" aria-label={`${changed} changed`}>
+          {changed}
+        </span>
+      )}
+    </button>
+  );
+}
+
+function Banner({ controller, state, changed }: Props & { state: ToolbarState; changed: number }) {
+  const parts: string[] = [];
+  if (state.persona) parts.push(`Viewing as ${state.persona.name}`);
+  if (changed) parts.push(`${changed} flag${changed === 1 ? '' : 's'} changed`);
+  return (
+    <div class="fst-banner" role="status">
+      <span class="fst-banner-tag">{state.sharedPreview ? 'Shared preview' : 'Preview'}</span>
+      <span class="fst-banner-text">{parts.join(' · ')}</span>
+      <span class="fst-banner-muted">Only you see this</span>
+      <button class="fst-banner-btn" onClick={() => void controller.exitPreview()}>
+        Exit preview
+      </button>
+    </div>
+  );
+}
+
+function Panel({ controller, state }: Props & { state: ToolbarState }) {
+  const connection = controller.connection();
+  const flags = controller.effectiveFlags();
+  const flagCount = Object.keys(flags).length;
+  const tabs: Array<[Tab, string]> = [
+    ['flags', flagCount ? `Flags (${flagCount})` : 'Flags'],
+    ['viewas', 'View as'],
+    ['share', 'Share'],
+    ['events', state.events.length ? `Events (${state.events.length})` : 'Events'],
+  ];
+  return (
+    <section
+      class="fst-panel"
+      role="dialog"
+      aria-label="Flagsmith Toolbar"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') controller.close();
+      }}
+    >
+      <header class="fst-header">
+        <div class="fst-title">
+          <FlagIcon />
+          <span>Flagsmith Toolbar</span>
+        </div>
+        <button class="fst-icon-btn" aria-label="Close toolbar" title={`Close (${formatHotkey(controller.options.hotkey)})`} onClick={() => controller.close()}>
+          <CloseIcon />
+        </button>
+      </header>
+      <div class="fst-connection" title={connection.apiUrl ?? 'Not connected yet'}>
+        <span class={`fst-dot${flagCount ? ' fst-dot--ok' : ''}`} />
+        <span>
+          {connection.selfHosted ? 'Self-hosted Flagsmith' : 'Flagsmith'}
+          {connection.host ? ` · ${connection.host}` : ''}
+        </span>
+        {connection.environmentKey && (
+          <code class="fst-env" title={`Environment key ${connection.environmentKey}`}>
+            {shortKey(connection.environmentKey)}
+          </code>
+        )}
+      </div>
+      <nav class="fst-tabs" role="tablist" aria-label="Toolbar sections">
+        {tabs.map(([id, label]) => (
+          <button role="tab" aria-selected={state.tab === id} class={`fst-tab${state.tab === id ? ' is-active' : ''}`} onClick={() => controller.setTab(id)}>
+            {label}
+          </button>
+        ))}
+      </nav>
+      <div class="fst-body">
+        {state.tab === 'flags' && <FlagsTab controller={controller} state={state} flags={flags} />}
+        {state.tab === 'viewas' && <ViewAsTab controller={controller} state={state} />}
+        {state.tab === 'share' && <ShareTab controller={controller} state={state} />}
+        {state.tab === 'events' && <EventsTab state={state} />}
+      </div>
+      <footer class="fst-footer">
+        <span>
+          {formatHotkey(controller.options.hotkey)
+            .split('+')
+            .map((key, index) => (
+              <>
+                {index > 0 && '+'}
+                <kbd>{key}</kbd>
+              </>
+            ))}{' '}
+          opens and closes
+        </span>
+        <a href="https://github.com/YashSoni998265/flagsmith-toolbar" target="_blank" rel="noreferrer">
+          flagsmith-toolbar
+        </a>
+      </footer>
+    </section>
+  );
+}
