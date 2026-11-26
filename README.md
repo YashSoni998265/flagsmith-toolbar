@@ -1,10 +1,10 @@
 # Flagsmith Toolbar
 
-**See every flag on the page and why it has its value. Flip flags just for you. Preview your app as any user, compare two users, and check that your experiments really count.**
+**A customer says your homepage looks different for her than for her friend. Why?** Flagsmith knows, but your app never tells you. Add one line, press <kbd>Shift</kbd>+<kbd>F</kbd>, and it does.
 
-A developer toolbar for [Flagsmith](https://flagsmith.com), the open-source feature flag platform. Add one line to your app and press <kbd>Shift</kbd>+<kbd>F</kbd>. Your app's code doesn't change.
+![Opening Flagsmith Toolbar in the Chai Shop demo and viewing the page as Priya, a Pro member in India](docs/images/demo.gif)
 
-![Flagsmith Toolbar on the Chai Shop demo, viewing the page as a Pro member in India](docs/images/view-as.png)
+A developer toolbar for [Flagsmith](https://flagsmith.com), the open-source feature flag platform. It shows every flag on the page and why it has its value. You can flip flags just for you, see your app as any user, and compare two users side by side. It checks that your experiment's exposures are recorded and catches setup mistakes. It's built on, and tested against, self-hosted Flagsmith 2.295.
 
 ## Why
 
@@ -25,7 +25,11 @@ LaunchDarkly and Unleash both ship a developer toolbar for this, and Flagsmith's
 - **Report a bug.** Copy the page's flag state as a Markdown table for a GitHub issue or Jira ticket.
 - **Open in Flagsmith and refresh.** Jump from any flag to it in your dashboard, and pull the latest flags without reloading. Flags that just changed in Flagsmith are highlighted.
 
-![The Share tab: a preview link and a Markdown bug report](docs/images/share.png)
+| Compare two users | Experiments |
+| --- | --- |
+| ![Compare: 3 of 6 flags differ between Priya and Arjun, each with its reason](docs/images/compare.png) | ![Experiments: Kabir is in "Annual plan first" and his exposure was recorded](docs/images/experiments.png) |
+| **View as** | **Setup check** |
+| ![Viewing the page as Priya: Pro members and India customers segments explained](docs/images/view-as.png) | ![Setup check: the page reads winter_menu, which isn't in Flagsmith](docs/images/setup-check.png) |
 
 ## Try the demo
 
@@ -36,11 +40,25 @@ pnpm install
 pnpm flagsmith:up   # self-hosted Flagsmith 2.295.2 on http://localhost:8100
 pnpm seed           # the demo project: 6 flags, 2 segments, a 50/50 split, an identity override
 pnpm dev            # Chai Shop on http://localhost:5173
+pnpm simulate 800   # optional: simulated visitors for the experiment, so the dashboard has results
 ```
 
 Open <http://localhost:5173> and click **Flags** in the corner, or press <kbd>Shift</kbd>+<kbd>F</kbd>. Click **Sign in as Kabir** to join the pricing experiment. The shop also has one deliberate mistake for the setup check to find. The Flagsmith dashboard is at <http://localhost:8100>; log in as `demo@chai-shop.local` with the password `ChaiShop-Demo-2026!` (local demo only).
 
 [TESTING.md](TESTING.md) walks through every feature step by step.
+
+### The experiment
+
+The shop runs one real A/B test on Flagsmith Experimentation, self-hosted:
+
+- **Hypothesis:** showing the annual plan first gets more visitors to click Subscribe, because it leads with the best value.
+- **Versions behind a flag:** `pricing_layout`, `monthly_first` (control) or `annual_first`, split 50/50 among identified visitors.
+- **Metric:** `subscribe_clicked` events, sent by the shop's Subscribe buttons.
+- **Traffic:** `pnpm simulate 800` sends 800 simulated visitors. Flagsmith decides who joins and which version each sees. The script then has visitors click Subscribe at click rates it states openly (10% for the control, 14% for annual first), so the result is Flagsmith's analysis of that behaviour.
+- **Result** (in the dashboard under **Experiments**): 420 and 380 visitors; 11.0% and 15.3% clicked; annual first wins with a 94% chance to be best and +39.4% lift.
+
+The toolbar is how you trust those numbers. It shows each user's variant, checks that the page records the exposure, and holds events back while you preview, so your own test visits never reach the results.
+
 
 ## Add it to your app
 

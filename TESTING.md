@@ -112,7 +112,7 @@ To check Flagsmith itself, open <http://localhost:8100> and log in as `demo@chai
 
 3. View as **Arjun · Free plan · US**.
 
-   **Expected:** the default headline and no delivery strip. `hero_headline` and `free_delivery_banner` say **No rule matched**, because they have rules but none fit him.
+   **Expected:** the default headline and no delivery strip. `hero_headline` and `free_delivery_banner` say **No rule matched**, because they have rules but none fit him. `pricing_layout` says **Experiment: control group** or **Split test: 50% bucket**, depending on which half of the experiment Flagsmith put him in.
 
 4. View as **Meera · Pro member · UK**.
 
@@ -209,6 +209,10 @@ To check Flagsmith itself, open <http://localhost:8100> and log in as `demo@chai
    **Expected:** the count didn't go up for Priya's visit.
 
 7. Click **Exit preview**, then **Sign out** in the shop.
+
+8. In a terminal, run `pnpm simulate 800`.
+
+   **Expected:** 800 simulated visitors, split roughly half and half by Flagsmith. The script prints how many of each clicked Subscribe, then Flagsmith's analysis. In the dashboard's experiment page, **Results** shows the users enrolled, the winning variation, its chance to be best and the lift. Flagsmith allows a manual refresh every few minutes, so if the numbers haven't moved, click **Refresh** a little later.
 
 ## 8. Refresh after a change in Flagsmith
 
