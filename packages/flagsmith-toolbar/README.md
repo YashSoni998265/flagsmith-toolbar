@@ -1,6 +1,6 @@
 # flagsmith-toolbar
 
-A developer toolbar for [Flagsmith](https://flagsmith.com). See every flag on the page and why it has its value, flip flags just for you, preview your app as any user, and share exactly what you see.
+A developer toolbar for [Flagsmith](https://flagsmith.com). See every flag on the page and why it has its value, flip flags just for you, preview your app as any user, compare two users, check that your experiments record their exposures, and catch common setup mistakes.
 
 ```ts
 import flagsmith from '@flagsmith/flagsmith';
