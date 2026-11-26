@@ -8,6 +8,8 @@
  *   - six flags, including a 50/50 multivariate split
  *   - two segments with overrides ("India customers", "Pro members")
  *   - one identity ("asha-beta-tester") with an identity override
+ *   - a running experiment, "Annual plan first", on pricing_layout, measured by
+ *     subscribe_clicked events stored in this Flagsmith's own Postgres database
  *
  * Usage: pnpm seed
  * Optional env: FLAGSMITH_URL (default http://localhost:8100), SEED_EMAIL, SEED_PASSWORD
@@ -83,6 +85,18 @@ const IDENTITY = {
   identifier: 'asha-beta-tester',
   traits: { country: 'IN', plan: 'free' },
   overrides: [{ feature: 'new_checkout', enabled: true }],
+};
+
+const EXPERIMENT = {
+  name: 'Annual plan first',
+  feature: 'pricing_layout',
+  hypothesis: 'Showing the annual plan first gets more visitors to click Subscribe, because it leads with the best value.',
+  control: 'monthly_first',
+  variant: 'annual_first',
+  // Every identified visitor joins, and half of them see the annual plan first.
+  rolloutPercentage: 100,
+  variantPercentage: 50,
+  metric: { name: 'Subscribe clicks', description: 'A visitor clicked Subscribe on a plan.', event: 'subscribe_clicked' },
 };
 
 let token = '';
@@ -257,6 +271,13 @@ async function main() {
     log(created, `identity override ${spec.feature} for "${IDENTITY.identifier}"`);
   }
 
+  try {
+    await seedExperiment({ projectId, environmentKey, feature: features[EXPERIMENT.feature] });
+  } catch (error) {
+    // Experimentation is in beta; the rest of the demo works without it.
+    console.log(`  skipped  experiment: ${error.message}`);
+  }
+
   const here = dirname(fileURLToPath(import.meta.url));
   const envFile = join(here, '..', 'examples', 'chai-shop', '.env.local');
   writeFileSync(
@@ -276,6 +297,53 @@ async function main() {
   console.log(`  Dashboard:        ${BASE}  (log in as ${EMAIL} / ${PASSWORD})`);
   console.log(`  Environment key:  ${environmentKey}`);
   console.log(`  Wrote             examples/chai-shop/.env.local`);
+}
+
+async function seedExperiment({ projectId, environmentKey, feature }) {
+  const base = `/environments/${environmentKey}`;
+  // Experiments read their events from a data store. Self-hosted Flagsmith can use its own Postgres database.
+  const store = await findOrCreate(`${base}/warehouse-connections/`, `${base}/warehouse-connections/`, () => true, {
+    warehouse_type: 'postgres',
+    config: { source: 'flagsmith_database' },
+  });
+  log(store.created, `experiment data store "${store.item.name ?? 'Flagsmith database'}"`);
+
+  const { metric: spec } = EXPERIMENT;
+  const metric = await findOrCreate(`${base}/experiment-metrics/`, `${base}/experiment-metrics/`, (m) => m.name === spec.name, {
+    name: spec.name,
+    description: spec.description,
+    aggregation: 'occurrence',
+    direction: 'up',
+    definition: { version: 1, event: spec.event },
+  });
+  log(metric.created, `metric "${spec.name}" (event ${spec.event})`);
+
+  const options = results((await request('GET', `/projects/${projectId}/features/${feature.id}/mv-options/`)).data);
+  const variant = options.find((option) => option.string_value === EXPERIMENT.variant);
+  if (!variant) throw new Error(`${EXPERIMENT.feature} has no "${EXPERIMENT.variant}" variant`);
+
+  const experiment = await findOrCreate(
+    `${base}/experiments/`,
+    `${base}/experiments/`,
+    (x) => x.name === EXPERIMENT.name && x.status !== 'completed',
+    {
+      feature: feature.id,
+      name: EXPERIMENT.name,
+      hypothesis: EXPERIMENT.hypothesis,
+      metrics: [{ metric: metric.item.id, expected_direction: 'increase' }],
+      experiment_rollout: {
+        enabled: true,
+        rollout_percentage: EXPERIMENT.rolloutPercentage,
+        feature_state_value: { type: 'string', value: EXPERIMENT.control },
+        multivariate_feature_state_values: [{ multivariate_feature_option: variant.id, percentage_allocation: EXPERIMENT.variantPercentage }],
+      },
+    },
+  );
+  log(experiment.created, `experiment "${EXPERIMENT.name}" on ${EXPERIMENT.feature}`);
+  if (experiment.item.status === 'created') {
+    await request('POST', `${base}/experiments/${experiment.item.id}/start/`);
+    console.log(`  started  experiment "${EXPERIMENT.name}"`);
+  }
 }
 
 main().catch((error) => {
