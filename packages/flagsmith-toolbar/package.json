@@ -1,0 +1,58 @@
+{
+  "name": "flagsmith-toolbar",
+  "version": "0.1.0",
+  "description": "A developer toolbar for Flagsmith: see every flag on the page and why it has its value, flip flags just for you, preview your app as any user, and share what you see.",
+  "keywords": [
+    "flagsmith",
+    "feature-flags",
+    "feature-toggles",
+    "devtools",
+    "developer-toolbar",
+    "remote-config",
+    "experimentation"
+  ],
+  "license": "MIT",
+  "author": "Yash Soni",
+  "homepage": "https://github.com/YashSoni998265/flagsmith-toolbar#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/YashSoni998265/flagsmith-toolbar.git",
+    "directory": "packages/flagsmith-toolbar"
+  },
+  "bugs": "https://github.com/YashSoni998265/flagsmith-toolbar/issues",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "unpkg": "./dist/index.global.js",
+  "jsdelivr": "./dist/index.global.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@flagsmith/flagsmith": ">=12.6.0"
+  },
+  "devDependencies": {
+    "@flagsmith/flagsmith": "^12.6.0",
+    "@types/node": "^26.6.10",
+    "preact": "^11.2.0",
+    "tsup": "^9.0.0",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
