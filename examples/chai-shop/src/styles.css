@@ -132,3 +132,13 @@ main { max-width: 1080px; margin: 0 auto; padding: 0 24px 48px; }
   .site-header { flex-wrap: wrap; gap: 12px; }
   .theme-flag { margin-left: 0; }
 }
+
+/* Sign-in and winter specials */
+.site-header .button.small { padding: 6px 12px; font-size: 13px; }
+.account { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+.link-button { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+.link-button:hover { text-decoration: underline; }
+.winter-items { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.winter-items article { padding: 16px 18px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+.winter-items h3 { margin: 0 0 6px; }
+.winter-items p { margin: 0; color: var(--muted); }

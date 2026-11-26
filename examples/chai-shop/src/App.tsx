@@ -1,7 +1,10 @@
-import { useFlags, useFlagsmith, useFlagsmithLoading } from '@flagsmith/flagsmith/react';
+import { useExperiment, useFlags, useFlagsmith, useFlagsmithLoading } from '@flagsmith/flagsmith/react';
 import { useState } from 'react';
+import { DEMO_CUSTOMER, rememberSignIn, signedInCustomer, type Customer } from './customer';
 
-const FLAGS = ['hero_headline', 'free_delivery_banner', 'new_checkout', 'pricing_layout', 'chai_of_the_day', 'dark_mode'];
+// winter_menu is read here but was never created in Flagsmith: a deliberate mistake
+// for the toolbar's setup check to catch. Create it in the dashboard to fix it.
+const FLAGS = ['hero_headline', 'free_delivery_banner', 'new_checkout', 'pricing_layout', 'chai_of_the_day', 'dark_mode', 'winter_menu'];
 
 interface Plan {
   id: 'monthly' | 'annual';
@@ -27,10 +30,25 @@ function FlagTag({ name }: { name: string }) {
 
 export function App() {
   const flags = useFlags(FLAGS);
+  const flagsmith = useFlagsmith();
   const { isLoading, error } = useFlagsmithLoading() ?? { isLoading: false, error: null };
+  const [customer, setCustomer] = useState<Customer | null>(signedInCustomer);
+  // useExperiment records an exposure for the pricing experiment, so this visit counts.
+  const pricing = useExperiment('pricing_layout');
   const dark = flags.dark_mode.enabled;
   const annualFirst = flags.pricing_layout.value === 'annual_first';
   const plans = annualFirst ? [PLANS.annual, PLANS.monthly] : [PLANS.monthly, PLANS.annual];
+
+  const signIn = () => {
+    rememberSignIn(true);
+    setCustomer(DEMO_CUSTOMER);
+    void flagsmith.identify(DEMO_CUSTOMER.identifier, { ...DEMO_CUSTOMER.traits });
+  };
+  const signOut = () => {
+    rememberSignIn(false);
+    setCustomer(null);
+    void flagsmith.logout();
+  };
 
   return (
     <div className="shop" data-theme={dark ? 'dark' : 'light'}>
@@ -53,6 +71,18 @@ export function App() {
         <span className="theme-flag">
           {dark ? 'Dark theme' : 'Light theme'} <FlagTag name="dark_mode" />
         </span>
+        {customer ? (
+          <span className="account">
+            Hi, {customer.name}
+            <button className="link-button" onClick={signOut}>
+              Sign out
+            </button>
+          </span>
+        ) : (
+          <button className="button small" onClick={signIn}>
+            Sign in as {DEMO_CUSTOMER.name}
+          </button>
+        )}
       </header>
 
       {error && <p className="notice">Couldn't reach Flagsmith: {error.message}. Is it running? Try `pnpm flagsmith:up`.</p>}
@@ -80,21 +110,45 @@ export function App() {
           </aside>
         </section>
 
-        <Plans plans={plans} annualFirst={annualFirst} />
+        {flags.winter_menu.enabled && <WinterMenu />}
+        <Plans plans={plans} annualFirst={annualFirst} experiment={pricing?.experiment} />
         <Checkout newCheckout={flags.new_checkout.enabled} />
       </main>
 
       <footer className="site-footer">
         Chai &amp; Co. is a demo shop for <strong>Flagsmith Toolbar</strong>. Every labelled section is driven by a flag in a
-        self-hosted Flagsmith. Click <strong>Flags</strong> in the corner, or press <kbd>Shift</kbd>+<kbd>F</kbd>.
+        self-hosted Flagsmith. Click <strong>Flags</strong> in the corner, or press <kbd>Shift</kbd>+<kbd>F</kbd>. Sign in to
+        join the pricing experiment.
       </footer>
     </div>
   );
 }
 
-function Plans({ plans, annualFirst }: { plans: Plan[]; annualFirst: boolean }) {
+function WinterMenu() {
+  return (
+    <section className="section winter" id="winter">
+      <div className="section-head">
+        <h2>Winter specials</h2>
+        <FlagTag name="winter_menu" />
+      </div>
+      <div className="winter-items">
+        <article>
+          <h3>Gur adrak chai</h3>
+          <p>Jaggery, fresh ginger, a pinch of black pepper. ₹99</p>
+        </article>
+        <article>
+          <h3>Kesar badam doodh</h3>
+          <p>Saffron and almond milk, no tea at all. ₹119</p>
+        </article>
+      </div>
+    </section>
+  );
+}
+
+function Plans({ plans, annualFirst, experiment }: { plans: Plan[]; annualFirst: boolean; experiment?: { name: string; inExperiment: boolean } }) {
   const flagsmith = useFlagsmith();
   const [chosen, setChosen] = useState<string | null>(null);
+  const showing = <strong>{annualFirst ? 'annual first' : 'monthly first'}</strong>;
   return (
     <section className="section" id="plans">
       <div className="section-head">
@@ -102,7 +156,13 @@ function Plans({ plans, annualFirst }: { plans: Plan[]; annualFirst: boolean }) 
         <FlagTag name="pricing_layout" />
       </div>
       <p className="section-note">
-        A 50/50 split test decides which plan comes first. You're seeing <strong>{annualFirst ? 'annual first' : 'monthly first'}</strong>.
+        {experiment?.inExperiment ? (
+          <>
+            You're in the <strong>{experiment.name}</strong> experiment, seeing {showing}.
+          </>
+        ) : (
+          <>An experiment splits signed-in customers 50/50 on which plan comes first. You're seeing {showing}.</>
+        )}
       </p>
       <div className="plans">
         {plans.map((plan, index) => (
