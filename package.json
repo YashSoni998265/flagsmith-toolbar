@@ -1,6 +1,7 @@
 {
   "name": "flagsmith-toolbar-repo",
   "private": true,
+  "type": "module",
   "description": "Flagsmith Toolbar: see every flag on the page and why it has its value, flip flags just for you, and preview your app as any user. Includes a self-hosted demo.",
   "license": "MIT",
   "author": "Yash Soni",
@@ -16,6 +17,11 @@
     "dev": "pnpm --filter flagsmith-toolbar build && pnpm --parallel --filter flagsmith-toolbar --filter chai-shop dev",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm -r test"
+    "test": "pnpm -r test",
+    "e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.1"
   }
 }

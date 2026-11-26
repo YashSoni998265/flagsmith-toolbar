@@ -50,6 +50,7 @@
   "devDependencies": {
     "@flagsmith/flagsmith": "^12.6.0",
     "@types/node": "^26.6.10",
+    "happy-dom": "^21.0.4",
     "preact": "^11.2.0",
     "tsup": "^9.0.0",
     "typescript": "~6.0.3",
