@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ToolbarController } from '../controller';
+import { FLAG_TYPE_LABELS, flagGroups, flagType } from '../flag-list';
 import { formatValue, parseValueInput } from '../overrides';
 import { explainReason } from '../reasons';
 import type { FlagFilter, ToolbarState } from '../store';
@@ -14,15 +15,10 @@ interface Props {
 }
 
 export function FlagsTab({ controller, state, flags }: Props) {
-  const keys = Object.keys(flags).sort();
+  const keys = Object.keys(flags);
   const usedCount = keys.filter((key) => key in state.reads).length;
   const changedCount = Object.keys(state.overrides).length;
-  const query = state.search.trim().toLowerCase();
-  const visible = keys.filter((key) => {
-    if (state.filter === 'page' && !(key in state.reads)) return false;
-    if (state.filter === 'changed' && !(key in state.overrides)) return false;
-    return !query || key.includes(query) || String(flags[key]?.value ?? '').toLowerCase().includes(query);
-  });
+  const groups = flagGroups({ flags, reads: state.reads, overrides: state.overrides, filter: state.filter, search: state.search });
   const filters: Array<[FlagFilter, string, number]> = [
     ['all', 'All', keys.length],
     ['page', 'On this page', usedCount],
@@ -56,24 +52,35 @@ export function FlagsTab({ controller, state, flags }: Props) {
           </p>
           <p>They appear here as soon as the SDK loads them.</p>
         </div>
-      ) : visible.length === 0 ? (
+      ) : groups.length === 0 ? (
         <div class="fst-empty">No flags match.</div>
       ) : (
-        <ul class="fst-list">
-          {visible.map((key) => (
-            <FlagRow
-              key={key}
-              controller={controller}
-              flagKey={key}
-              flag={flags[key]!}
-              server={state.serverFlags[key]}
-              changed={key in state.overrides}
-              fresh={key in state.changedInFlagsmith}
-              used={key in state.reads}
-              expanded={state.expanded === key}
-            />
-          ))}
-        </ul>
+        groups.map((group) => (
+          <div class="fst-group" key={group.id}>
+            {group.title && (
+              <p class="fst-section-title fst-group-title">
+                {group.title}
+                <span class="fst-group-count">{group.keys.length}</span>
+              </p>
+            )}
+            <ul class="fst-list" aria-label={group.title ?? 'Flags'}>
+              {group.keys.map((key) => (
+                <FlagRow
+                  key={key}
+                  controller={controller}
+                  flagKey={key}
+                  flag={flags[key]!}
+                  server={state.serverFlags[key]}
+                  changed={key in state.overrides}
+                  fresh={key in state.changedInFlagsmith}
+                  used={key in state.reads}
+                  pages={state.seenOn[key] ?? []}
+                  expanded={state.expanded === key}
+                />
+              ))}
+            </ul>
+          </div>
+        ))
       )}
       {changedCount > 0 && (
         <button class="fst-link-btn" onClick={() => controller.resetAll()}>
@@ -133,11 +140,15 @@ interface RowProps {
   /** The value just changed in Flagsmith (seen on a refresh). */
   fresh: boolean;
   used: boolean;
+  /** The pages this flag was read on this session. */
+  pages: string[];
   expanded: boolean;
 }
 
-function FlagRow({ controller, flagKey, flag, server, changed, fresh, used, expanded }: RowProps) {
+function FlagRow({ controller, flagKey, flag, server, changed, fresh, used, pages, expanded }: RowProps) {
   const why = explainReason(flag.reason);
+  // The kind of flag comes from Flagsmith's own value, so a change you made doesn't relabel it.
+  const type = flagType(server ?? flag);
   return (
     <li class={`fst-flag${changed ? ' is-changed' : ''}${fresh ? ' is-fresh' : ''}`}>
       <div class="fst-flag-main">
@@ -146,6 +157,7 @@ function FlagRow({ controller, flagKey, flag, server, changed, fresh, used, expa
             {used && <span class="fst-used" title="Used on this page" />}
             <code>{flagKey}</code>
             {fresh && <span class="fst-fresh">Changed in Flagsmith</span>}
+            <span class="fst-type">{FLAG_TYPE_LABELS[type]}</span>
           </span>
           <span class="fst-flag-meta">
             <span class={`fst-reason fst-reason--${why.kind}`} title={why.detail}>
@@ -156,12 +168,12 @@ function FlagRow({ controller, flagKey, flag, server, changed, fresh, used, expa
         </button>
         <Switch checked={flag.enabled} label={`${flagKey}: turn ${flag.enabled ? 'off' : 'on'} just for you`} onChange={(enabled) => controller.setEnabled(flagKey, enabled)} />
       </div>
-      {expanded && <FlagDetails controller={controller} flagKey={flagKey} flag={flag} server={server} changed={changed} />}
+      {expanded && <FlagDetails controller={controller} flagKey={flagKey} flag={flag} server={server} changed={changed} pages={pages} />}
     </li>
   );
 }
 
-function FlagDetails({ controller, flagKey, flag, server, changed }: Omit<RowProps, 'used' | 'expanded' | 'fresh'>) {
+function FlagDetails({ controller, flagKey, flag, server, changed, pages }: Omit<RowProps, 'used' | 'expanded' | 'fresh'>) {
   const [copied, setCopied] = useState(false);
   const why = explainReason(flag.reason);
   const serverWhy = explainReason(server?.reason);
@@ -182,6 +194,21 @@ function FlagDetails({ controller, flagKey, flag, server, changed }: Omit<RowPro
           <code>{server.reason}</code>
         </p>
       )}
+      <p class="fst-muted fst-pages">
+        {pages.length ? (
+          <>
+            Read on:{' '}
+            {pages.map((page, index) => (
+              <span key={page}>
+                {index > 0 && ', '}
+                <code>{page}</code>
+              </span>
+            ))}
+          </>
+        ) : (
+          'Not read on any page yet'
+        )}
+      </p>
       {server?.experiment && (
         <p class="fst-muted">
           Experiment <strong>{server.experiment.name}</strong>:{' '}

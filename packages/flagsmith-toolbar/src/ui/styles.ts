@@ -263,9 +263,17 @@ textarea.fst-input { resize: vertical; min-height: 64px; }
   flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 0;
   border: 0; background: none; text-align: left;
 }
-.fst-flag-name { display: flex; align-items: center; gap: 6px; font-weight: 600; }
-.fst-flag-name code { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fst-flag-name { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; }
+.fst-flag-name code { min-width: 0; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fst-used { width: 6px; height: 6px; border-radius: 50%; background: var(--fst-accent); flex: none; }
+.fst-type {
+  flex: none; margin-left: auto; padding: 0 5px; border: 1px solid var(--fst-border); border-radius: 5px;
+  color: var(--fst-muted); font-size: 10.5px; font-weight: 600; line-height: 16px;
+}
+.fst-group { display: flex; flex-direction: column; gap: 6px; }
+.fst-group-title { display: flex; align-items: center; gap: 6px; margin: 2px 2px 0; }
+.fst-group-count { color: var(--fst-muted); font-weight: 500; letter-spacing: 0; }
+.fst-pages code { padding: 0 4px; border-radius: 4px; background: var(--fst-surface); }
 .fst-flag-meta { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .fst-flag-value { color: var(--fst-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
 .fst-reason {
