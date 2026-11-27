@@ -1,0 +1,41 @@
+{
+  "$comment": "Pulseboard's demo users. The app signs in as signedIn, the toolbar's View as lists customers and personas, and scripts/seed.mjs stores the customers in Flagsmith with their traits.",
+  "signedIn": {
+    "name": "Aarav Shah",
+    "email": "aarav@brightpath.dev",
+    "identifier": "aarav@brightpath.dev",
+    "traits": { "plan": "free", "country": "IN", "company": "Brightpath", "workspace_age_days": 5, "role": "admin" }
+  },
+  "customers": [
+    {
+      "name": "Priya Sharma · Lumen Labs",
+      "description": "Wrote in: her colleague has AI Insights and she doesn't. Pro plan, India.",
+      "identifier": "priya@lumenlabs.io",
+      "traits": { "plan": "pro", "country": "IN", "company": "Lumen Labs", "workspace_age_days": 420, "role": "member" }
+    },
+    {
+      "name": "Kabir Mehta · Lumen Labs",
+      "description": "Priya's colleague. Same plan, same company.",
+      "identifier": "kabir@lumenlabs.io",
+      "traits": { "plan": "pro", "country": "IN", "company": "Lumen Labs", "workspace_age_days": 420, "role": "admin" }
+    },
+    {
+      "name": "Asha Rao · Beta tester",
+      "description": "In the beta program, with her own override for the new report builder.",
+      "identifier": "asha@fernhill.io",
+      "traits": { "plan": "pro", "country": "IN", "company": "Fernhill", "workspace_age_days": 95, "role": "admin", "beta": true }
+    }
+  ],
+  "personas": [
+    {
+      "name": "Meera · Enterprise · Germany",
+      "description": "SSO, the audit log, a year of data and EU hosting.",
+      "traits": { "plan": "enterprise", "country": "DE", "company": "Nordwerk", "workspace_age_days": 900, "role": "admin" }
+    },
+    {
+      "name": "Arjun · Free plan · US",
+      "description": "What every Free workspace gets.",
+      "traits": { "plan": "free", "country": "US", "company": "Tinkerbox", "workspace_age_days": 60, "role": "admin" }
+    }
+  ]
+}

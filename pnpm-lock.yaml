@@ -178,24 +178,36 @@ importers:
       '@axe-core/playwright':
         specifier: ^4.14.1
         version: 4.14.1(playwright-core@1.65.1)
+      '@flagsmith/cli':
+        specifier: ^2.0.0
+        version: 2.0.0
       '@playwright/test':
         specifier: ^1.65.1
         version: 1.65.1
 
-  examples/chai-shop:
+  examples/pulseboard:
     dependencies:
       '@flagsmith/flagsmith':
         specifier: ^12.6.0
         version: 12.6.0
+      '@fontsource-variable/inter':
+        specifier: ^5.3.0
+        version: 5.3.0
       flagsmith-toolbar:
         specifier: workspace:*
         version: link:../../packages/flagsmith-toolbar
+      lucide-react:
+        specifier: ^1.81.0
+        version: 1.81.0(@types/react@19.3.3)(react@19.3.1)
       react:
         specifier: ^19.3.1
         version: 19.3.1
       react-dom:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
+      react-router-dom:
+        specifier: ^7.18.7
+        version: 7.18.7(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     devDependencies:
       '@types/react':
         specifier: ^19.3.3
@@ -410,8 +422,53 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@flagsmith/cli@2.0.0':
+    resolution: {integrity: sha512-KqZsAMX4Ajr5U+JbuWTm6pokH4FqIhA9rk1aqSCD0bQnfHa0uoO25E6//UyB6aEUs0rDq6vrjdWKfVNWa4mgww==}
+    cpu: [x64, arm64]
+    os: [darwin, linux, win32]
+    hasBin: true
+
+  '@flagsmith/cli_darwin_amd64@2.0.0':
+    resolution: {integrity: sha512-UX3KvP1uySNiWnPihLnwD9NnurUwMkdoZprMzVsrrrQKozLsiwgTaUnM4aASqxPt2rwfWSfH1mYCAbFNzbarcQ==}
+    cpu: [x64]
+    os: [darwin]
+    hasBin: true
+
+  '@flagsmith/cli_darwin_arm64@2.0.0':
+    resolution: {integrity: sha512-JYOUOcD0oyfd2dXlWTGZsJC4uN51F+nF8heSsH59CzFuloksh0zFBj34BFT9aNBlxAuiBUjM6HPseG0kWNckDQ==}
+    cpu: [arm64]
+    os: [darwin]
+    hasBin: true
+
+  '@flagsmith/cli_linux_amd64@2.0.0':
+    resolution: {integrity: sha512-CveE0iwZaFrXFfQMD0Nq45a4fgXf0jLsjgs9vUgpyXwTaevjo1IqIC1B0j/7S6W8ft3mjGHJwEvxgQXGbjGAEQ==}
+    cpu: [x64]
+    os: [linux]
+    hasBin: true
+
+  '@flagsmith/cli_linux_arm64@2.0.0':
+    resolution: {integrity: sha512-S5dBi1RLBjGVcqA+MamWXCQvJdnV3mkYpsM4L1bDxaCbaTPw18jX9KMhdTN/CpZ0Ucq3LcF88r5Hh/HOwIdhig==}
+    cpu: [arm64]
+    os: [linux]
+    hasBin: true
+
+  '@flagsmith/cli_windows_amd64@2.0.0':
+    resolution: {integrity: sha512-2VCnUxGNeb+eemraa+445AzKjVQB5K01OMejk2McrjjFYrIel9rccJ/P2h/42xrY+WnMUaGhaQ0TYbJdB18cGg==}
+    cpu: [x64]
+    os: [win32]
+    hasBin: true
+
+  '@flagsmith/cli_windows_arm64@2.0.0':
+    resolution: {integrity: sha512-fyREZSITNa+3ZolLgdDBulkw9VeaAZFTgI1wS/l9jO/d99Wz6/NbZtjufF7Y4q+MiTJPBB/L8JtNFXjh2YhQGg==}
+    cpu: [arm64]
+    os: [win32]
+    hasBin: true
+
   '@flagsmith/flagsmith@12.6.0':
     resolution: {integrity: sha512-E3Y1c0pNACnSyRmYhMg1/6CDBZLZNegpSUNcLVD62EKFdQR+ouN/H1LSwXDPJRf7zI/Hd5KbkkN9uZF/mtxL/Q==}
+
+  '@fontsource-variable/inter@5.3.0':
+    resolution: {integrity: sha512-OupL48va4JNofb97w6NYeF9S7W/kHNKM0Er8Dem5nqi4jeOLrVJDoE8tZEpnMJmtkvNbB1EIPPwHcdkF6b1oUA==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -796,6 +853,10 @@ packages:
     resolution: {integrity: sha512-5IKcdX0nnYavi6G7TtOhwkYzyjfJlatbjMjuLSfE2kYT5pMDOilZ4OvMhi637CcDICTmz3wARPoyhqyX1Y+XvA==}
     engines: {node: ^14.18.0 || >=16.10.0}
 
+  cookie@1.1.1:
+    resolution: {integrity: sha512-ei8Aos7ja0weRpFzJnEA9UHJ/7XQmqglbRwnf2ATjcB9Wq874VKH9kfjjirM6UhU2/E5fFYadylyhFldcqSidQ==}
+    engines: {node: '>=18'}
+
   csstype@3.2.4:
     resolution: {integrity: sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ==}
 
@@ -932,6 +993,15 @@ packages:
     resolution: {integrity: sha512-IXO6OCs9yg8tMKzfPZ1YmheJbZCiEsnBdcB03l0OcfK9prKnJb96siuHCr5Fl37/yo9DnKU+TLpxzTUspw9shg==}
     engines: {node: ^12.20.0 || ^14.13.1 || >=16.0.0}
 
+  lucide-react@1.81.0:
+    resolution: {integrity: sha512-U+CisvFQ84m+xUJAKKA4q+mykGB1LAmu196hOblQbuNYJgD43iHwpmfYuqcFYHXJu2oqRih5JoH3f5LxwsUegg==}
+    peerDependencies:
+      '@types/react': '*'
+      react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
   magic-string@0.30.21:
     resolution: {integrity: sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==}
 
@@ -1019,6 +1089,26 @@ packages:
     peerDependencies:
       react: ^19.3.1
 
+  react-router-dom@7.18.7:
+    resolution: {integrity: sha512-EBWBKV1TjvScebAIvidowN0Bfh9Bg7p54IDBRVJkFXz0wBKTBblDNLxUvCewx/GdzTiC7VWV/MOjWqsLWEMygA==}
+    engines: {node: '>=20.0.0'}
+    peerDependencies:
+      react: '>=18'
+      react-dom: '>=18'
+
+  react-router@7.18.7:
+    resolution: {integrity: sha512-nXl672FFobymVY/Ywbo0DnlXV/+VXOB5pOslCeuVqoegwwL7sau2yASdyGoWHvPRxAoqUBrAiFZRdli4nT7Wow==}
+    engines: {node: '>=20.0.0'}
+    peerDependencies:
+      '@types/react': '>=18'
+      react: '>=18'
+      react-dom: '>=18'
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      react-dom:
+        optional: true
+
   react@19.3.1:
     resolution: {integrity: sha512-QNhWdt7nrgVWWQG58QuGsAR3jv3Hbe4mb4vz7w2csnHavciZJgda1CPNaldF6eVxv90ud3jUXpKlHL69gO38yw==}
     engines: {node: '>=0.10.0'}
@@ -1043,6 +1133,9 @@ packages:
 
   scheduler@0.28.0:
     resolution: {integrity: sha512-juorfCmIkIw8tT+p5BXSm6PJjQF/ycEYmKyzURCIt/RaZIhL+PulbQ9Yu2z1HdOJDdqDTlxA1+xKBmHXJsczAw==}
+
+  set-cookie-parser@2.7.3:
+    resolution: {integrity: sha512-irZHtTqurLna57KQG/s+fzOwv/J6XSH4cs8M/vsrY3uCaQ3S6+QJguAH0WdN47SXlk82voMZ4naWMQf8fdEoIg==}
 
   source-map-js@1.2.4:
     resolution: {integrity: sha512-J7ZjMvHd9O1fcT/5V09QWaaSl2BbWx3F6O08spde82Namf9UB0GxRVIPiNbVsdKkoizHiSpTodo3vp2bAy91MA==}
@@ -1321,7 +1414,36 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
+  '@flagsmith/cli@2.0.0':
+    optionalDependencies:
+      '@flagsmith/cli_darwin_amd64': 2.0.0
+      '@flagsmith/cli_darwin_arm64': 2.0.0
+      '@flagsmith/cli_linux_amd64': 2.0.0
+      '@flagsmith/cli_linux_arm64': 2.0.0
+      '@flagsmith/cli_windows_amd64': 2.0.0
+      '@flagsmith/cli_windows_arm64': 2.0.0
+
+  '@flagsmith/cli_darwin_amd64@2.0.0':
+    optional: true
+
+  '@flagsmith/cli_darwin_arm64@2.0.0':
+    optional: true
+
+  '@flagsmith/cli_linux_amd64@2.0.0':
+    optional: true
+
+  '@flagsmith/cli_linux_arm64@2.0.0':
+    optional: true
+
+  '@flagsmith/cli_windows_amd64@2.0.0':
+    optional: true
+
+  '@flagsmith/cli_windows_arm64@2.0.0':
+    optional: true
+
   '@flagsmith/flagsmith@12.6.0': {}
+
+  '@fontsource-variable/inter@5.3.0': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
@@ -1561,6 +1683,8 @@ snapshots:
 
   consola@3.4.2: {}
 
+  cookie@1.1.1: {}
+
   csstype@3.2.4: {}
 
   detect-libc@2.1.2: {}
@@ -1687,6 +1811,12 @@ snapshots:
 
   load-tsconfig@0.2.5: {}
 
+  lucide-react@1.81.0(@types/react@19.3.3)(react@19.3.1):
+    dependencies:
+      react: 19.3.1
+    optionalDependencies:
+      '@types/react': 19.3.3
+
   magic-string@0.30.21:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
@@ -1753,6 +1883,23 @@ snapshots:
       react: 19.3.1
       scheduler: 0.28.0
 
+  react-router-dom@7.18.7(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+    dependencies:
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+      react-router: 7.18.7(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+    transitivePeerDependencies:
+      - '@types/react'
+
+  react-router@7.18.7(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+    dependencies:
+      cookie: 1.1.1
+      react: 19.3.1
+      set-cookie-parser: 2.7.3
+    optionalDependencies:
+      '@types/react': 19.3.3
+      react-dom: 19.3.1(react@19.3.1)
+
   react@19.3.1: {}
 
   readdirp@5.1.1: {}
@@ -1814,6 +1961,8 @@ snapshots:
       fsevents: 2.3.3
 
   scheduler@0.28.0: {}
+
+  set-cookie-parser@2.7.3: {}
 
   source-map-js@1.2.4: {}
 

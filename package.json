@@ -14,7 +14,7 @@
     "flagsmith:down": "docker compose -p flagsmith-toolbar -f docker/docker-compose.yml down",
     "flagsmith:reset": "docker compose -p flagsmith-toolbar -f docker/docker-compose.yml down -v",
     "seed": "node scripts/seed.mjs",
-    "dev": "pnpm --filter flagsmith-toolbar build && pnpm --parallel --filter flagsmith-toolbar --filter chai-shop dev",
+    "dev": "pnpm --filter flagsmith-toolbar build && pnpm --parallel --filter flagsmith-toolbar --filter pulseboard dev",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
@@ -23,6 +23,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@flagsmith/cli": "^2.0.0",
     "@playwright/test": "^1.65.1"
   }
 }

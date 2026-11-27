@@ -1,4 +1,4 @@
-# Self-hosted Flagsmith for local development and the Chai Shop demo.
+# Self-hosted Flagsmith for local development and the Pulseboard demo.
 #
 # Based on Flagsmith's official docker-compose.yml, pinned to 2.295.2: the first
 # release that returns evaluation reasons (why a flag has its value), which the
