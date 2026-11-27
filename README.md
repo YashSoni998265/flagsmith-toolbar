@@ -1,5 +1,7 @@
 # Flagsmith Toolbar
 
+[![npm](https://img.shields.io/npm/v/flagsmith-toolbar?color=6837fc&label=npm)](https://www.npmjs.com/package/flagsmith-toolbar) [![CI](https://github.com/YashSoni998265/flagsmith-toolbar/actions/workflows/ci.yml/badge.svg)](https://github.com/YashSoni998265/flagsmith-toolbar/actions/workflows/ci.yml)
+
 **A Pro customer writes in: "My colleague has AI Insights. I don't. Is my account broken?"** Flagsmith knows why, but your app never tells you. Add one line, press <kbd>Shift</kbd>+<kbd>F</kbd>, and it does.
 
 ![Opening Flagsmith Toolbar in Pulseboard, viewing the app as Kabir, and comparing him with Priya: AI Insights is in a 50% rollout that includes him and not her](docs/images/demo.gif)
@@ -92,7 +94,9 @@ The toolbar is how you trust those numbers. It shows each user's variant, checks
 
 ## Add it to your app
 
-The npm release is on the way. Until then, build it from this repo (`pnpm build`) and use `packages/flagsmith-toolbar/dist`.
+```sh
+npm install flagsmith-toolbar
+```
 
 ```ts
 import flagsmith from '@flagsmith/flagsmith';
@@ -115,7 +119,7 @@ Call `init` before or after `flagsmith.init()`. It works with:
 - plain JavaScript;
 - any framework that uses the Flagsmith JS SDK.
 
-A script-tag build (`dist/index.global.js`) puts `window.FlagsmithToolbar` on the page. [`examples/script-tag`](examples/script-tag/index.html) shows it in a plain HTML page with no build step.
+No build step? The script-tag build, `https://cdn.jsdelivr.net/npm/flagsmith-toolbar@0.3.0/dist/index.global.js`, puts `window.FlagsmithToolbar` on the page. [`examples/script-tag`](examples/script-tag/index.html) shows it in a plain HTML page.
 
 To keep the toolbar out of your production bundle entirely, load it only in development:
 
@@ -237,7 +241,6 @@ pnpm e2e         # the testing guide in Chrome, Firefox, WebKit and two phones, 
 
 ## Roadmap
 
-- The npm release and a CDN script tag
 - A browser extension, so it works on any page that uses Flagsmith
 - A React Native version
 
