@@ -314,6 +314,8 @@ textarea.fst-input { resize: vertical; min-height: 64px; }
   padding: 10px 12px; border: 1px solid var(--fst-border); border-radius: 12px;
 }
 .fst-persona.is-active { border-color: var(--fst-accent); background: var(--fst-accent-soft); }
+.fst-persona > div { min-width: 0; }
+.fst-persona > .fst-btn { flex: none; white-space: nowrap; }
 .fst-persona-name { font-weight: 700; }
 .fst-form { display: flex; flex-direction: column; gap: 8px; }
 
@@ -351,7 +353,7 @@ textarea.fst-input { resize: vertical; min-height: 64px; }
 .fst-compare-row { padding: 8px 12px 10px; }
 .fst-compare-key { margin-bottom: 6px; font-weight: 600; }
 .fst-compare-key code { font-size: 12.5px; }
-.fst-side { display: grid; grid-template-columns: 72px 30px minmax(0, 1fr); align-items: center; gap: 4px 6px; padding: 3px 0; }
+.fst-side { display: grid; grid-template-columns: 92px 30px minmax(0, 1fr); align-items: center; gap: 4px 6px; padding: 3px 0; }
 .fst-side .fst-reason { grid-column: 2 / 4; justify-self: start; max-width: 100%; }
 .fst-side-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fst-muted); font-size: 12px; font-weight: 600; }
 .fst-side-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -70,7 +70,7 @@ function Launcher({ controller, changed }: Props & { changed: number }) {
       class="fst-launcher"
       onClick={() => controller.open()}
       title={`Flagsmith Toolbar (${formatHotkey(controller.options.hotkey)})`}
-      aria-label="Open Flagsmith Toolbar"
+      aria-label="Flags: open Flagsmith Toolbar"
     >
       <FlagIcon />
       <span>Flags</span>
