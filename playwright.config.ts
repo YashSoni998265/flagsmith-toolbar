@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 /**
- * End-to-end tests: the Chai Shop demo in real browsers, against the self-hosted
+ * End-to-end tests: the Pulseboard demo in real browsers, against the self-hosted
  * Flagsmith from docker/. Start it and seed it first (pnpm flagsmith:up && pnpm seed).
  *
  *   pnpm e2e                          # Chrome, Firefox, WebKit and a phone

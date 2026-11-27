@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { FlagsmithAdmin, flagRow, headline, openShop, openToolbar, panel, tab } from './support';
+import { FlagsmithAdmin, flagRow, openApp, openToolbar, pageTitle, panel, tab } from './support';
 
 // Security, robustness and accessibility.
 
@@ -8,10 +8,11 @@ test.describe('security', () => {
   test('flag values from Flagsmith are shown as text, never run as HTML', async ({ page }) => {
     const admin = new FlagsmithAdmin();
     const payload = '<img src=x onerror="window.__fstXss=1">';
-    const restore = await admin.setFlag('chai_of_the_day', { value: payload });
+    const restore = await admin.setFlag('announcement_bar', { value: payload });
     try {
       await openToolbar(page);
-      await expect(flagRow(page, 'chai_of_the_day').locator('.fst-flag-value')).toHaveText(payload);
+      await expect(flagRow(page, 'announcement_bar').locator('.fst-flag-value')).toHaveText(payload);
+      await expect(page.locator('.announcement')).toContainText(payload);
       expect(await page.evaluate(() => (window as any).__fstXss)).toBeUndefined();
       const injected = await page.evaluate(() => document.querySelector('div[data-flagsmith-toolbar]')!.shadowRoot!.querySelectorAll('img').length);
       expect(injected).toBe(0);
@@ -22,15 +23,23 @@ test.describe('security', () => {
 
   test('a value you type is applied as text', async ({ page }) => {
     await openToolbar(page);
-    await flagRow(page, 'hero_headline').locator('.fst-flag-summary').click();
+    await flagRow(page, 'announcement_bar').locator('.fst-flag-summary').click();
     await panel(page).getByLabel('Value, just for you').fill('<b onmouseover=alert(1)>Hi</b>');
     await panel(page).getByRole('button', { name: 'Apply' }).click();
-    await expect(headline(page)).toHaveText('<b onmouseover=alert(1)>Hi</b>');
+    await expect(page.locator('.announcement')).toContainText('<b onmouseover=alert(1)>Hi</b>');
+  });
+
+  test('a broken JSON value never breaks the page', async ({ page }) => {
+    await openToolbar(page);
+    await flagRow(page, 'kpi_cards').locator('.fst-flag-summary').click();
+    await panel(page).getByLabel('Value, just for you').fill('{ not json');
+    await panel(page).getByRole('button', { name: 'Apply' }).click();
+    await expect(page.locator('.kpi-label')).toHaveCount(4);
   });
 
   test('a tampered preview link is ignored', async ({ page }) => {
     await page.goto('/#flagsmith-toolbar=not-really-base64!!');
-    await expect(headline(page)).toHaveText('Fresh chai, delivered in 20 minutes.');
+    await expect(pageTitle(page)).toHaveText('Overview');
     await expect(page.locator('.fst-banner')).toHaveCount(0);
   });
 
@@ -38,10 +47,10 @@ test.describe('security', () => {
     await page.addInitScript(() => {
       window.localStorage.setItem('flagsmith-toolbar', JSON.stringify({ overrides: 'oops', persona: 42, tab: 'nope', open: 'yes' }));
     });
-    await openShop(page);
+    await openApp(page);
     await page.locator('.fst-launcher').click();
     await expect(panel(page)).toBeVisible();
-    await expect(panel(page).locator('.fst-flag')).toHaveCount(6);
+    await expect(panel(page).locator('.fst-flag')).toHaveCount(29);
     await expect(page.locator('.fst-banner')).toHaveCount(0);
   });
 
@@ -59,10 +68,10 @@ test.describe('security', () => {
 
   test('nothing secret is stored in the browser', async ({ page }) => {
     await openToolbar(page);
-    await flagRow(page, 'new_checkout').getByRole('switch').click();
+    await flagRow(page, 'ai_insights').getByRole('switch').click();
     await page.waitForTimeout(400);
     const stored = await page.evaluate(() => window.localStorage.getItem('flagsmith-toolbar') ?? '');
-    expect(stored).toContain('new_checkout');
+    expect(stored).toContain('ai_insights');
     expect(stored).not.toMatch(/Token|password|ser\./i);
   });
 });
@@ -78,13 +87,24 @@ test.describe('accessibility', () => {
       const serious = results.violations
         .filter((v) => v.impact === 'serious' || v.impact === 'critical')
         .map((v) => `${v.id}: ${v.nodes.map((n) => JSON.stringify(n.target)).join(', ')}`);
-      // The demo shop is checked too: judges see both.
+      // Pulseboard is checked too: judges see both.
+      expect(serious).toEqual([]);
+    });
+  }
+
+  for (const path of ['/reports', '/team', '/billing', '/settings']) {
+    test(`Pulseboard's ${path} page has no serious accessibility problems`, async ({ page }) => {
+      await openApp(page, path);
+      const results = await new AxeBuilder({ page }).analyze();
+      const serious = results.violations
+        .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+        .map((v) => `${v.id}: ${v.nodes.map((n) => JSON.stringify(n.target)).join(', ')}`);
       expect(serious).toEqual([]);
     });
   }
 
   test('the whole panel works from the keyboard', async ({ page }) => {
-    await openShop(page);
+    await openApp(page);
     await page.keyboard.press('Shift+F');
     await panel(page).getByRole('button', { name: 'Got it' }).focus();
     await page.keyboard.press('Enter');
@@ -93,8 +113,8 @@ test.describe('accessibility', () => {
     await expect(tab(page, 'Compare')).toHaveAttribute('aria-selected', 'true');
     await tab(page, /Flags/).focus();
     await page.keyboard.press('Enter');
-    await flagRow(page, 'new_checkout').getByRole('switch').focus();
+    await flagRow(page, 'ai_insights').getByRole('switch').focus();
     await page.keyboard.press('Space');
-    await expect(flagRow(page, 'new_checkout').getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+    await expect(flagRow(page, 'ai_insights').getByRole('switch')).toHaveAttribute('aria-checked', 'true');
   });
 });
