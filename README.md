@@ -205,11 +205,11 @@ Since Flagsmith 2.295 and `@flagsmith/flagsmith` 12.6, every flag comes with a `
 
 ### What we found in Flagsmith along the way
 
-Building this surfaced four problems, which we've worked around and plan to report:
-- **Percentage split without a property:** creating a segment with a `PERCENTAGE_SPLIT` condition and no `property` returns a 500. The segment serializer reads `condition["property"]`, and a blank or null property is rejected with a 400. Pulseboard uses `"$.identity.key"`, which the engine hashes the same way.
-- **Updating a variant:** a partial update of a multivariate option (`PATCH .../mv-options/{id}/`) returns a 500 unless every field is sent. That also breaks the CLI's `feature variant update`.
-- **Variant keys in the CLI:** `flagsmith feature create --variants` drops each variant's `key`, and Experimentation needs that key to count exposures. The seed adds variants with `feature variant add --key` instead.
-- **Guardrail metrics in the dashboard:** an experiment can have a second metric with an expected direction such as `not_increase`, and Flagsmith analyses it (the results API returns it). But the experiment page shows only the primary metric.
+Building this surfaced four problems. We worked around each one and reported them:
+- **Percentage split without a property:** creating a segment with a `PERCENTAGE_SPLIT` condition and no `property` returns a 500. The segment serializer reads `condition["property"]`, and a blank or null property is rejected with a 400. Pulseboard uses `"$.identity.key"`, which the engine hashes the same way. Reported as [Flagsmith#9152](https://github.com/Flagsmith/flagsmith/issues/9152).
+- **Updating a variant:** a partial update of a multivariate option (`PATCH .../mv-options/{id}/`) returns a 500 unless every field is sent. That also breaks the CLI's `feature variant update`. Reported as [flagsmith-cli#125](https://github.com/Flagsmith/flagsmith-cli/issues/125); the server side is [Flagsmith#8073](https://github.com/Flagsmith/flagsmith/issues/8073).
+- **Variant keys in the CLI:** `flagsmith feature create --variants` drops each variant's `key`, and Experimentation needs that key to count exposures. The seed adds variants with `feature variant add --key` instead. Reported as [flagsmith-cli#126](https://github.com/Flagsmith/flagsmith-cli/issues/126).
+- **Guardrail metrics in the dashboard:** an experiment can have a second metric with an expected direction such as `not_increase`, and Flagsmith analyses it (the results API returns it). But the experiment page shows only the primary metric. Suggested in [Flagsmith#9153](https://github.com/Flagsmith/flagsmith/issues/9153).
 
 ## How it works
 
