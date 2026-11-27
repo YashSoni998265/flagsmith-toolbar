@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flagsmith Toolbar with plain HTML</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body {
+        max-width: 640px;
+        margin: 64px auto;
+        padding: 0 16px;
+        color: #111827;
+        background: #ffffff;
+        font: 16px/1.6 system-ui, -apple-system, 'Segoe UI', sans-serif;
+      }
+      body.dark {
+        color: #e5e7eb;
+        background: #0b0f17;
+      }
+      .note {
+        padding: 12px 16px;
+        border-radius: 10px;
+        background: #ecfdf5;
+        color: #065f46;
+      }
+      code {
+        padding: 1px 5px;
+        border-radius: 5px;
+        background: rgba(127, 127, 127, 0.15);
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Plain HTML, two script tags</h1>
+    <p>
+      This page loads the Flagsmith JS SDK and Flagsmith Toolbar from script tags, with no build step. Press
+      <kbd>Shift</kbd>+<kbd>F</kbd> to open the toolbar.
+    </p>
+    <p id="announcement" class="note" hidden></p>
+    <p>The <code>dark_mode</code> flag is <strong id="dark">loading…</strong>. Flip it in the toolbar.</p>
+
+    <!-- 1. The Flagsmith JS SDK. It puts the client on window.flagsmith. -->
+    <script src="https://cdn.jsdelivr.net/npm/@flagsmith/flagsmith@12.6.0/index.js"></script>
+    <!-- 2. The toolbar's script-tag build (run `pnpm build` first). It puts the toolbar on window.FlagsmithToolbar. -->
+    <script src="../../packages/flagsmith-toolbar/dist/index.global.js"></script>
+    <script>
+      // Point these at your Flagsmith. The defaults match the repo's demo: run `pnpm seed`,
+      // then open this page with ?key=<VITE_FLAGSMITH_ENVIRONMENT_KEY from examples/pulseboard/.env.local>.
+      const params = new URLSearchParams(location.search);
+      const environmentID = params.get('key') || 'YOUR_CLIENT_SIDE_ENVIRONMENT_KEY';
+      const api = params.get('api') || 'http://localhost:8100/api/v1/';
+
+      // One call attaches the toolbar, before or after flagsmith.init().
+      FlagsmithToolbar.init(flagsmith, {
+        personas: [
+          { name: 'Any Pro user in India', traits: { plan: 'pro', country: 'IN' } },
+          { name: 'Any Enterprise user in Germany', traits: { plan: 'enterprise', country: 'DE' } },
+        ],
+      });
+
+      function render() {
+        const announcement = document.getElementById('announcement');
+        announcement.hidden = !flagsmith.hasFeature('announcement_bar');
+        announcement.textContent = flagsmith.getValue('announcement_bar') ?? '';
+        const dark = flagsmith.hasFeature('dark_mode');
+        document.getElementById('dark').textContent = dark ? 'on' : 'off';
+        document.body.classList.toggle('dark', dark);
+      }
+
+      flagsmith.init({ environmentID, api, onChange: render });
+    </script>
+  </body>
+</html>

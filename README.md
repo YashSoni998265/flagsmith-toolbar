@@ -115,7 +115,7 @@ Call `init` before or after `flagsmith.init()`. It works with:
 - plain JavaScript;
 - any framework that uses the Flagsmith JS SDK.
 
-A script-tag build (`dist/index.global.js`) puts `window.FlagsmithToolbar` on the page.
+A script-tag build (`dist/index.global.js`) puts `window.FlagsmithToolbar` on the page. [`examples/script-tag`](examples/script-tag/index.html) shows it in a plain HTML page with no build step.
 
 To keep the toolbar out of your production bundle entirely, load it only in development:
 
@@ -222,6 +222,7 @@ The panel is a small Preact app inside a Shadow DOM, so your page's styles and t
 | --- | --- |
 | [`packages/flagsmith-toolbar`](packages/flagsmith-toolbar) | The toolbar library, with unit tests that run against the real Flagsmith SDK |
 | [`examples/pulseboard`](examples/pulseboard) | The demo app (React, React Router and Vite) |
+| [`examples/script-tag`](examples/script-tag/index.html) | The smallest setup: two script tags in a plain HTML page |
 | [`docker`](docker) | Self-hosted Flagsmith for local development |
 | [`scripts/seed.mjs`](scripts/seed.mjs) | Sets up the demo with the Flagsmith CLI |
 | [`scripts/simulate-traffic.mjs`](scripts/simulate-traffic.mjs) | Simulated visitors for the experiment |
