@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ASHA, FlagsmithAdmin, KABIR, MEERA, PRIYA, filter, flagRow, go, openApp, openToolbar, pageTitle, panel, tab, textOf, viewAs } from './support';
+import { ASHA, FlagsmithAdmin, KABIR, MEERA, PRIYA, demoEnv, filter, flagRow, go, openApp, openToolbar, pageTitle, panel, tab, textOf, viewAs } from './support';
 
 // Functional tests: one per step of TESTING.md, on Pulseboard.
 
@@ -10,7 +10,7 @@ test.describe('opening the toolbar', () => {
     await expect(page.locator('.flag-tag', { hasText: 'kpi_cards' })).toBeHidden();
     await page.locator('.fst-launcher').click();
     await expect(panel(page)).toBeVisible();
-    await expect(panel(page).locator('.fst-connection')).toContainText('Self-hosted Flagsmith · localhost:8100');
+    await expect(panel(page).locator('.fst-connection')).toContainText(`Self-hosted Flagsmith · ${new URL(demoEnv().api).host}`);
     await expect(panel(page).getByRole('tab')).toHaveText(['Flags (29)', 'View as', 'Compare', 'Share', 'Experiments']);
     expect(await page.evaluate(() => document.documentElement.style.paddingRight)).toBe('424px');
     // While the toolbar is open, the app names the flag behind each part of the page.
@@ -50,7 +50,10 @@ test.describe('every flag and why', () => {
 
   test('follows the app from page to page', async ({ page }) => {
     await openToolbar(page);
+    // Pulseboard starts each page at the top.
+    await page.mouse.wheel(0, 800);
     await go(page, 'Settings');
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
     await filter(page, 'On this page').click();
     await expect(panel(page).locator('.fst-flag code')).toHaveText([
       'announcement_bar',
@@ -157,6 +160,8 @@ test.describe('view as anyone', () => {
     await viewAs(page, MEERA);
     await go(page, 'Team');
     await expect(page.getByText('SAML 2.0 with Okta')).toBeVisible();
+    // The audit log's avatars stay round.
+    expect((await page.locator('.audit .avatar').first().boundingBox())!.width).toBeLessThan(30);
 
     await tab(page, 'View as').click();
     await panel(page).getByRole('button', { name: 'Back to my view' }).click();
