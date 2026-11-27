@@ -116,7 +116,7 @@ export function Team() {
             {auditLog.map((entry) => (
               <li key={entry.what}>
                 <Avatar name={entry.who} size={24} />
-                <span>
+                <span className="audit-text">
                   <strong>{entry.who}</strong> {entry.what}
                 </span>
                 <time>{entry.when}</time>

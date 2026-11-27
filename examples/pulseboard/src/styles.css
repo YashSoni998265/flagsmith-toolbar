@@ -1516,7 +1516,7 @@ html[data-theme='dark'] .button--primary {
   gap: 10px;
 }
 
-.audit span {
+.audit-text {
   flex: 1;
   color: var(--text-2);
 }

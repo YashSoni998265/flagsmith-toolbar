@@ -1,7 +1,7 @@
 import { useFlags, useFlagsmithLoading } from '@flagsmith/flagsmith/react';
 import { BarChart3, Bell, ChevronsUpDown, CreditCard, LayoutDashboard, Megaphone, MessageCircle, Search, Settings, Sparkles, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router-dom';
 import { PLAN_NAMES, signedIn, workspace } from '../account';
 import { SHELL_FLAGS, asText } from '../flags';
 import { toast, useToasts } from '../toast';
@@ -21,6 +21,13 @@ export function Layout() {
   // Reading the location re-renders the shell on every page change, so its flags count as read on each page.
   const { pathname } = useLocation();
   const [palette, setPalette] = useState(false);
+  // If Flagsmith is slow to answer, stop waiting after a moment: the app shows its defaults,
+  // and the flags update it when they arrive.
+  const [waitedLongEnough, setWaitedLongEnough] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setWaitedLongEnough(true), 3000);
+    return () => clearTimeout(timer);
+  }, []);
   const dark = flags.dark_mode.enabled;
   const page = NAV.find((item) => (item.to === '/' ? pathname === '/' : pathname.startsWith(item.to)))?.label ?? 'Not found';
 
@@ -43,8 +50,8 @@ export function Layout() {
   }, [flags.command_palette.enabled]);
 
   // Wait for the first flags, so the page never flashes the wrong features. If Flagsmith
-  // can't be reached, the app carries on with its defaults.
-  if (loading?.isLoading && !loading.error) {
+  // can't be reached, or takes too long, the app carries on with its defaults.
+  if (loading?.isLoading && !loading.error && !waitedLongEnough) {
     return (
       <div className="splash" role="status" aria-label="Loading Pulseboard">
         <img src="/favicon.svg" width="44" height="44" alt="" />
@@ -104,6 +111,8 @@ export function Layout() {
       </div>
       {palette && <CommandPalette onClose={() => setPalette(false)} />}
       <Toasts />
+      {/* A new page starts at the top, and Back returns to where you were. */}
+      <ScrollRestoration />
     </div>
   );
 }
