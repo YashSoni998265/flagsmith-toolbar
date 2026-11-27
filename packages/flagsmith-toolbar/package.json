@@ -1,7 +1,7 @@
 {
   "name": "flagsmith-toolbar",
-  "version": "0.2.0",
-  "description": "A developer toolbar for Flagsmith: see every flag on the page and why it has its value, flip flags just for you, preview your app as any user, and share what you see.",
+  "version": "0.3.0",
+  "description": "A developer toolbar for Flagsmith: see every flag your app reads and why it has its value, flip flags just for you, view your app as any user, compare two users, and check your experiments.",
   "keywords": [
     "flagsmith",
     "feature-flags",
@@ -42,7 +42,8 @@
     "build": "tsup",
     "dev": "tsup --watch",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepublishOnly": "npm run build"
   },
   "peerDependencies": {
     "@flagsmith/flagsmith": ">=12.6.0"
