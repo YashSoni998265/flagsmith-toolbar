@@ -389,7 +389,7 @@ async function seedWithCli() {
     log('saved', `customer ${customer.identifier}`);
   }
 
-  ensureRolloutStory(env, segments);
+  await ensureRolloutStory(env, segments);
 
   for (const flag of FLAGS) {
     for (const [segment, enabled, value] of flag.segments ?? []) {
@@ -434,14 +434,23 @@ async function seedWithCli() {
  * segment buckets them the other way, it's replaced: a new segment has a new id, and
  * so a new hash.
  */
-function ensureRolloutStory(env, segments) {
+async function ensureRolloutStory(env, segments) {
   const [priya, kabir] = USERS.customers;
-  const key = (identifier) => (env.use_identity_composite_key_for_hashing === false ? identifier : `${env.api_key}_${identifier}`);
+  // New environments hash "<environment key>_<identifier>". Older ones hash a stored identity's database id.
+  const keyFor = async (identifier) => {
+    if (env.use_identity_composite_key_for_hashing !== false) return `${env.api_key}_${identifier}`;
+    const found = results((await request('GET', `/environments/${env.api_key}/identities/?q=${encodeURIComponent(identifier)}`)).data);
+    const identity = found.find((item) => item.identifier === identifier);
+    if (!identity) throw new Error(`Customer ${identifier} wasn't saved`);
+    return String(identity.id);
+  };
+  const kabirKey = await keyFor(kabir.identifier);
+  const priyaKey = await keyFor(priya.identifier);
   const spec = SEGMENTS.find((s) => s.name === AI_ROLLOUT);
   for (let attempt = 1; attempt <= 60; attempt++) {
     const id = segments.get(AI_ROLLOUT).id;
-    const kabirAt = splitPercentage(id, key(kabir.identifier));
-    const priyaAt = splitPercentage(id, key(priya.identifier));
+    const kabirAt = splitPercentage(id, kabirKey);
+    const priyaAt = splitPercentage(id, priyaKey);
     if (kabirAt <= 50 && priyaAt > 50) {
       log('checked', `"${AI_ROLLOUT}": Kabir is in the 50% (${kabirAt.toFixed(1)}), Priya isn't (${priyaAt.toFixed(1)})`);
       return;
