@@ -81,7 +81,7 @@ Pulseboard runs one A/B test on Flagsmith Experimentation, self-hosted:
   - Flagsmith decides who joins and which version each one sees.
   - The script then clicks at rates it states openly: Subscribe 10% for the control and 14% for annual-first, and help 4% for both.
   - So the result is Flagsmith's analysis of that behaviour, and it's simulated traffic.
-- **Result** (in the dashboard, under **Experiments**):
+- **Result:** Flagsmith's analysis. The dashboard's experiment page shows the primary metric. `pnpm simulate` prints both metrics, and `pnpm simulate 0` prints them without sending anyone.
 
   | Metric | Monthly first | Annual first | Lift, with Flagsmith's interval | Reading |
   | --- | --- | --- | --- | --- |
@@ -190,10 +190,11 @@ Since Flagsmith 2.295 and `@flagsmith/flagsmith` 12.6, every flag comes with a `
 
 ### What we found in Flagsmith along the way
 
-Building this surfaced three problems, which we've worked around and plan to report:
+Building this surfaced four problems, which we've worked around and plan to report:
 - **Percentage split without a property:** creating a segment with a `PERCENTAGE_SPLIT` condition and no `property` returns a 500. The segment serializer reads `condition["property"]`, and a blank or null property is rejected with a 400. Pulseboard uses `"$.identity.key"`, which the engine hashes the same way.
 - **Updating a variant:** a partial update of a multivariate option (`PATCH .../mv-options/{id}/`) returns a 500 unless every field is sent. That also breaks the CLI's `feature variant update`.
 - **Variant keys in the CLI:** `flagsmith feature create --variants` drops each variant's `key`, and Experimentation needs that key to count exposures. The seed adds variants with `feature variant add --key` instead.
+- **Guardrail metrics in the dashboard:** an experiment can have a second metric with an expected direction such as `not_increase`, and Flagsmith analyses it (the results API returns it). But the experiment page shows only the primary metric.
 
 ## How it works
 

@@ -255,7 +255,8 @@ The ticket: Priya says her colleague Kabir has AI Insights and she doesn't.
    **Expected:**
    - 3,000 simulated visitors, split about half and half by Flagsmith.
    - The script prints how many of each version clicked Subscribe and asked for help, then Flagsmith's analysis.
-   - In the dashboard's experiment page, **Results** shows both metrics: Subscribe clicks with its chance to be best and lift, and the Help requests guardrail.
+   - In the dashboard's experiment page, **Results** shows Subscribe clicks, with the users enrolled, the winning variation, its chance to be best and the lift. **Analysis** shows the credible interval.
+   - The Help requests guardrail is analysed too, but the dashboard doesn't show it yet. The script prints it, and `pnpm simulate 0` prints the analysis again without sending anyone.
    - Flagsmith allows a manual refresh only every few minutes, so if the numbers haven't moved, click **Refresh** a little later.
 
 ## 9. Refresh after a change in Flagsmith
