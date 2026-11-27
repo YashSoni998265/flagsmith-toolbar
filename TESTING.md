@@ -1,6 +1,6 @@
 # Testing guide
 
-Every feature of Flagsmith Toolbar, step by step. Each step says what to do and what you should see. Allow about 30 minutes.
+Every feature of Flagsmith Toolbar, step by step, on the Pulseboard demo. Each step says what to do and what you should see. Allow about 30 minutes.
 
 ## 0. Set up (once)
 
@@ -14,12 +14,18 @@ Every feature of Flagsmith Toolbar, step by step. Each step says what to do and 
    pnpm dev
    ```
 
-3. `pnpm seed` should end with **Done.** and print the dashboard login. It also creates and starts the experiment "Annual plan first". If you run it again, every line says `exists`, because it never duplicates anything.
+3. Check the seed's output.
+   - **What it does:** `pnpm seed` uses the Flagsmith CLI to create the Pulseboard project: 29 flags, 8 segments, the overrides and three customers. It also starts the experiment "Annual plan first".
+   - **What you should see:** it ends with **Done.** and prints the dashboard login.
+   - **Running it again:** every flag goes back to its starting state, and nothing is ever duplicated.
 4. Open <http://localhost:5173>.
 
-**Expected:** the Chai & Co. shop with the headline "Fresh chai, delivered in 20 minutes." Small purple labels such as `⚑ hero_headline` mark which flag drives each section. A purple **Flags** button sits in the bottom-right corner, and a **Sign in as Kabir** button sits in the header.
+**Expected:**
+- Pulseboard's **Overview**, with a teal announcement bar ("New: funnels now support up to 10 steps.") and a dark sidebar.
+- You're signed in as **Aarav Shah**, on Brightpath's **Free plan**.
+- A purple **Flags** button sits in the bottom-right corner.
 
-To check Flagsmith itself, open <http://localhost:8100> and log in as `demo@chai-shop.local` with the password `ChaiShop-Demo-2026!`. You'll see the Chai Shop project with six flags, and the running experiment under **Experiments**.
+To check Flagsmith itself, open <http://localhost:8100> and log in as `demo@pulseboard.local` with the password `Pulseboard-Demo-2026!`. You'll see the Pulseboard project with 29 flags, 8 segments and the running experiment under **Experiments**.
 
 ## 1. Open the toolbar
 
@@ -27,59 +33,84 @@ To check Flagsmith itself, open <http://localhost:8100> and log in as `demo@chai
 
 **Expected:**
 
-- The panel opens on the right, and the shop moves left to make room (the demo uses `layout: 'push'`).
-- The header has a red **1 to fix** badge (step 9 explains it), a refresh button and a close button.
+- The panel opens on the right. The app moves left to make room, and its sidebar folds to icons.
+- Small purple labels such as `⚑ kpi_cards` and `⚑ chart_style` appear on the page. Each one names the flag behind that part, and they disappear when the toolbar closes.
+- The header has a red **1 to fix** badge (step 10 explains it), a refresh button and a close button.
 - Under it: **Self-hosted Flagsmith · localhost:8100** with a green dot.
-- Five tabs: **Flags (6)**, **View as**, **Compare**, **Share**, **Experiments**.
+- Five tabs: **Flags (29)**, **View as**, **Compare**, **Share**, **Experiments**.
 - A purple welcome card explains the main features. Click **Got it**, and it won't come back.
 
 ## 2. See every flag and why
 
-1. Look at the **Flags (6)** tab.
+1. Look at the **Flags (29)** tab.
 
-   **Expected:** six flags, each with a dot (used on this page), a reason badge and its value. As an anonymous visitor every reason is **No targeting**, which is correct: anonymous visitors aren't matched against segments.
+   **Expected:**
+   - Two groups: **On this page 10**, then **Other flags 19**.
+   - Each flag has a type (On/off, Text, Number, JSON or Variant), a reason and its value. For Aarav:
+     - `onboarding_checklist` says **Segment: New workspaces**: his workspace is 5 days old.
+     - `data_retention_days` says **No rule matched**: only Pro and Enterprise have rules, so Free keeps the default of 30.
 
 2. Click **On this page**, then **Changed**, then **All**.
 
-   **Expected:** 6, 0 and 6 flags.
+   **Expected:** 10, 0 and 29 flags.
 
-3. Type `check` in the search box.
+3. Type `csv` in the search box.
 
-   **Expected:** only `new_checkout`. Clear the box.
+   **Expected:** only `csv_export`. Clear the box.
 
-4. Click the `hero_headline` row (not the switch).
+4. Click the `chart_style` row (not the switch).
 
    **Expected:** it expands with:
 
    - **Why:** "Nothing targets this flag for this user…"
    - the raw reason `STATIC`
    - a value box
+   - **Read on: /**
    - **Open in Flagsmith** and **Copy key** buttons
 
 5. Click **Open in Flagsmith**.
 
-   **Expected:** a new tab opens on `hero_headline` in the Flagsmith dashboard. Log in first if it asks.
+   **Expected:** a new tab opens on `chart_style` in the Flagsmith dashboard. Log in first if it asks.
 
-## 3. Try the other side (changes only you see)
+## 3. Follow the app from page to page
 
-1. Turn on the `new_checkout` switch.
+1. Click **Settings** in Pulseboard's sidebar.
 
    **Expected:**
-   - The Checkout section changes from the 3-step form to **One-tap checkout**.
+   - The toolbar now shows **On this page 8**: `announcement_bar`, `api_rate_limit`, `command_palette`, `dark_mode`, `eu_data_residency`, `slack_integration`, `support_chat` and `webhooks_v2`.
+   - It also shows **Other flags 21**.
+   - The Slack integration says **Temporarily unavailable**, because its kill switch is off.
+
+2. Open `kpi_cards`.
+
+   **Expected:** **Read on: /**. You read it on the overview, not here.
+
+3. Open `mobile_offline_sync`.
+
+   **Expected:** **Not read on any page yet**. Only Pulseboard's mobile app reads it.
+
+4. Click **Overview** in the sidebar.
+
+## 4. Try the other side (changes only you see)
+
+1. Turn on the `ai_insights` switch.
+
+   **Expected:**
+   - An **AI Insights** card appears at the top of the overview.
    - The row turns amber with **Changed by you**.
    - A dark banner appears at the bottom: **PREVIEW · 1 flag changed · Only you see this**.
 
 2. Turn on `dark_mode`.
 
-   **Expected:** the whole shop goes dark.
+   **Expected:** the whole app goes dark.
 
-3. Expand `hero_headline`, replace the value with `Chai for everyone`, and click **Apply**.
+3. Expand `chart_style`, replace `area` with `bar`, and click **Apply**.
 
-   **Expected:** the headline changes at once.
+   **Expected:** the main chart turns into weekly bars. Click **Reset to Flagsmith**.
 
-4. Click **Reset to Flagsmith** in that row.
+4. Expand `kpi_cards`, replace the value with `["sessions","avg_session"]`, and click **Apply**.
 
-   **Expected:** the headline goes back.
+   **Expected:** the key numbers become **Sessions** and **Avg. session**. Click **Reset to Flagsmith**.
 
 5. Turn `dark_mode` off again.
 
@@ -91,58 +122,76 @@ To check Flagsmith itself, open <http://localhost:8100> and log in as `demo@chai
 
 7. Open <http://localhost:5173> in a **private/incognito window**.
 
-   **Expected:** the original shop, with no one-tap checkout. Your changes are only in your browser.
+   **Expected:** no AI Insights. Your changes are only in your browser.
 
 8. Back in the normal window, reload the page.
 
    **Expected:** your changes are still there, so they survive a reload. Click **Exit preview** on the banner before the next step.
 
-## 4. View as anyone
+## 5. View as anyone
 
-1. Open the **View as** tab and click **View as** next to **Priya · Pro member · India**.
+1. Open the **View as** tab and click **View as** next to **Priya Sharma · Lumen Labs**, a real customer stored in Flagsmith.
 
    **Expected:**
-   - The headline becomes "Welcome back, Pro member. Your next chai is on us."
-   - A green **Free delivery on every order today** strip appears at the top.
-   - The banner says **Viewing as Priya…**
+   - The onboarding checklist disappears.
+   - **90D** unlocks in the date range: Pro keeps 90 days.
+   - There's no AI Insights card.
+   - The banner says **Viewing as Priya Sharma · Lumen Labs**.
 
 2. Go back to the **Flags** tab.
 
-   **Expected:** `hero_headline` says **Segment: Pro members**, `free_delivery_banner` says **Segment: India customers**, and `pricing_layout` says **Split test: 50% bucket**. Expand `pricing_layout`: it names the experiment **Annual plan first** and says Priya is in it.
+   **Expected:** `ai_insights` says **No rule matched**, and `data_retention_days` says **Segment: Pro plan** with the value 90.
 
-3. View as **Arjun · Free plan · US**.
+3. View as **Kabir Mehta · Lumen Labs**, Priya's colleague: the same plan, the same company.
 
-   **Expected:** the default headline and no delivery strip. `hero_headline` and `free_delivery_banner` say **No rule matched**, because they have rules but none fit him. `pricing_layout` says **Experiment: control group** or **Split test: 50% bucket**, depending on which half of the experiment Flagsmith put him in.
+   **Expected:** the **AI Insights** card appears, and `ai_insights` says **Segment: AI Insights rollout**.
 
-4. View as **Meera · Pro member · UK**.
+4. View as **Asha Rao · Beta tester**, then open **Reports**.
 
-   **Expected:** the Pro headline, but no delivery strip, because she's not in India.
+   **Expected:**
+   - The new report builder, marked **Early access**, and `report_builder_v2` says **Set for this user** (her identity override).
+   - **Export CSV** works, because she's on Pro.
+   - On **Settings**, the webhooks are the new ones: `webhooks_v2` says **Segment: Beta program**.
 
-5. View as **Asha · Beta tester**, a real identity.
+5. View as **Meera · Enterprise · Germany** and open **Team**.
 
-   **Expected:** the checkout shows **One-tap checkout**, and `new_checkout` says **Set for this user** (her identity override).
+   **Expected:** **SAML 2.0 with Okta** is active and the audit log is visible. On **Settings**, the **European Union** region can be picked. On the overview, **1Y** unlocks.
 
-6. Under **Any user**, leave Identity empty, set the traits to `country=IN` and `plan=pro`, and click **View as this user**.
+6. View as **Arjun · Free plan · US** and open **Billing**.
 
-   **Expected:** the same headline and strip as Priya.
+   **Expected:** no **UPI AutoPay**, which is only for customers in India.
 
-7. Click **Back to my view**.
+7. Under **Any user**, leave Identity empty, set the traits to `plan=enterprise` and `country=DE`, and click **View as this user**.
 
-   **Expected:** the original page.
+   **Expected:** the same as Meera.
 
-8. In the Flagsmith dashboard, open **Identities**.
+8. Click **Back to my view**.
 
-   **Expected:** only `asha-beta-tester` (and `kabir` once you've done step 7), and no `toolbar-preview-…` users. Previews are transient, so Flagsmith saved nothing.
+   **Expected:** Aarav's Free plan again.
 
-## 5. Compare two users
+9. In the Flagsmith dashboard, open **Identities**.
+
+   **Expected:**
+   - Present: `aarav@brightpath.dev` (the signed-in user) and the three seeded customers.
+   - Absent: any `toolbar-preview-…` users. Previews of made-up users are transient, so Flagsmith saved nothing.
+
+## 6. Compare two users: the support ticket
+
+The ticket: Priya says her colleague Kabir has AI Insights and she doesn't.
 
 1. Open the **Compare** tab.
 
-   **Expected:** **User A** is **This page** and **User B** is Priya. After a moment: **3 of 6 flags differ between This page and Priya**, with a card for each: `free_delivery_banner`, `hero_headline` and `pricing_layout`. Each card shows both users' on/off state, value and reason.
+   **Expected:**
+   - **User A** is **This page** and **User B** is Priya.
+   - It says "… flags differ between This page and Priya Sharma": Aarav is on Free and Priya on Pro.
+   - `data_retention_days` shows **No rule matched** against **Segment: Pro plan**.
 
-2. Set **User A** to **Arjun** and **User B** to **Meera**.
+2. Set **User A** to **Priya Sharma · Lumen Labs** and **User B** to **Kabir Mehta · Lumen Labs**.
 
-   **Expected:** only `hero_headline` differs: Arjun **No rule matched**, Meera **Segment: Pro members**. `pricing_layout` is in **Same for both** if they landed in the same bucket, otherwise it differs too.
+   **Expected:**
+   - `ai_insights` differs. Priya: **Off**, **No rule matched**. Kabir: **On**, **Segment: AI Insights rollout**.
+   - The answer: AI Insights is rolling out to 50% of Pro users, and Kabir is in that half.
+   - `pricing_layout` may differ too, if the pricing experiment put them in different groups.
 
 3. Click the swap button between the two pickers.
 
@@ -150,15 +199,15 @@ To check Flagsmith itself, open <http://localhost:8100> and log in as `demo@chai
 
 4. Pick the same user for both.
 
-   **Expected:** "… see the same 6 flags."
+   **Expected:** "… see the same 29 flags."
 
-5. Check the shop.
+5. Check Pulseboard.
 
    **Expected:** the page didn't change. Comparing never touches your page.
 
-## 6. Share a preview
+## 7. Share a preview
 
-1. View as Priya and turn on `dark_mode`.
+1. View as Kabir, and turn on `dark_mode`.
 2. Open the **Share** tab and click **Copy preview link**.
 
    **Expected:** **Link copied**, and the link appears below the button.
@@ -166,7 +215,7 @@ To check Flagsmith itself, open <http://localhost:8100> and log in as `demo@chai
 3. Paste the link into a **private window**.
 
    **Expected:**
-   - The shop opens dark, as Priya, with the Pro headline.
+   - Pulseboard opens dark, as Kabir, with AI Insights.
    - The banner says **SHARED PREVIEW**.
    - The `#flagsmith-toolbar=…` part disappears from the address bar.
 
@@ -176,83 +225,82 @@ To check Flagsmith itself, open <http://localhost:8100> and log in as `demo@chai
 
 5. Click **Exit preview**.
 
-## 7. Experiments
+## 8. Experiments
 
-1. Open the **Experiments** tab while signed out.
-
-   **Expected:** "Flagsmith only puts identified users into experiments…". The plans section in the shop says signed-in customers are split 50/50.
-
-2. Click **Sign in as Kabir** in the shop's header.
+1. Open **Billing** in Pulseboard, then the toolbar's **Experiments** tab.
 
    **Expected:**
-   - The green delivery strip appears (Kabir is in India).
-   - The Experiments tab shows **Annual plan first**: `pricing_layout`, in the experiment, the plan order he sees, and a green tick: **Exposure recorded at …, so this visit counts.**
-   - The events list shows an **Exposure** for `pricing_layout` from `kabir`.
+   - **Annual plan first** is shown for `pricing_layout`. Aarav is in the experiment, with the plan order he sees.
+   - There's a green tick: **Exposure recorded at …, so this visit counts.**
+   - The events list shows an **Exposure** for `pricing_layout` from `aarav@brightpath.dev`.
 
-3. Click **Subscribe** on a plan.
+2. Click **Subscribe** on the Pro plan, then **Ask us** under the plans.
 
-   **Expected:** an **Event** `subscribe_clicked = monthly` (or `annual`) from `kabir`.
+   **Expected:** an **Event** `subscribe_clicked = monthly` (or `annual`), then `help_requested`, both from `aarav@brightpath.dev`.
 
-4. Wait 5 seconds. In the dashboard, open **Experiments**, then **Annual plan first**, and click **Refresh** under Results.
+3. Wait 5 seconds. In the dashboard, open **Experiments**, then **Annual plan first**, and click **Refresh** under Results.
 
-   **Expected:** Kabir's visit is counted. Results can take a minute: the task processor works them out.
+   **Expected:** Aarav's visit is counted. Results can take a minute, because the task processor works them out.
 
-5. In the toolbar, view as **Priya**, then open **Experiments**.
+4. In the toolbar, view as **Priya**, and stay on **Billing**.
 
    **Expected:**
    - A blue note: you're previewing, so events are held back.
    - Priya's card says **Exposure held back … so this visit isn't counted.**
    - Click **Subscribe**: the new event is marked **held back: preview**, with a dashed border.
 
-6. Refresh the results in the dashboard again.
+5. Click **Exit preview**.
+6. In a terminal, run `pnpm simulate`.
 
-   **Expected:** the count didn't go up for Priya's visit.
+   **Expected:**
+   - 3,000 simulated visitors, split about half and half by Flagsmith.
+   - The script prints how many of each version clicked Subscribe and asked for help, then Flagsmith's analysis.
+   - In the dashboard's experiment page, **Results** shows both metrics: Subscribe clicks with its chance to be best and lift, and the Help requests guardrail.
+   - Flagsmith allows a manual refresh only every few minutes, so if the numbers haven't moved, click **Refresh** a little later.
 
-7. Click **Exit preview**, then **Sign out** in the shop.
-
-8. In a terminal, run `pnpm simulate 800`.
-
-   **Expected:** 800 simulated visitors, split roughly half and half by Flagsmith. The script prints how many of each clicked Subscribe, then Flagsmith's analysis. In the dashboard's experiment page, **Results** shows the users enrolled, the winning variation, its chance to be best and the lift. Flagsmith allows a manual refresh every few minutes, so if the numbers haven't moved, click **Refresh** a little later.
-
-## 8. Refresh after a change in Flagsmith
+## 9. Refresh after a change in Flagsmith
 
 1. Keep the toolbar open on the **Flags** tab.
-2. In the dashboard, open `chai_of_the_day` in the Development environment, change its value to `Masala chai`, and save.
+2. In the dashboard, open `announcement_bar` in the Development environment, change its value to `Scheduled maintenance on Sunday at 02:00 UTC.`, and save.
 3. Click the refresh button in the toolbar's header (the circular arrows).
 
    **Expected:**
    - A blue line: **Updated: the highlighted flags changed in Flagsmith.**
-   - The `chai_of_the_day` row flashes blue with **Changed in Flagsmith**.
-   - The shop's "Chai of the day" card shows **Masala chai**, without a page reload.
+   - The `announcement_bar` row flashes blue with **Changed in Flagsmith**.
+   - Pulseboard's announcement bar shows the new text, without a page reload.
 
 4. Click refresh again.
 
    **Expected:** **Up to date: nothing changed in Flagsmith.**
 
-5. Set the value back to `Kashmiri kahwa` in the dashboard.
+5. Set the value back to `New: funnels now support up to 10 steps.`, or run `pnpm seed`.
 
-## 9. Setup check
+## 10. Setup check
 
 1. Click the red **1 to fix** badge.
 
-   **Expected:** a **Setup check** card:
-   - **This page reads "winter_menu", which isn't in Flagsmith.** The shop's code reads a flag nobody created, a deliberate mistake in the demo.
-   - A tip: **No user is identified** (it disappears once you sign in or view as someone).
+   **Expected:**
+   - A **Setup check** card: **This app reads "weekly_digest" (on /), which isn't in Flagsmith.**
+   - Pulseboard's overview reads a flag nobody created: a deliberate mistake in the demo.
 
-2. In the dashboard, create a flag named `winter_menu` in the Chai Shop project, turned **on** in Development.
-3. Click the toolbar's refresh button.
+2. Go to **Settings** in the sidebar.
 
-   **Expected:** a **Winter specials** section appears in the shop, the badge turns green, **Setup OK**, and the card says no problems were found.
+   **Expected:** the problem is still listed. The setup check remembers every page you've visited.
 
-4. Delete the `winter_menu` flag in the dashboard afterwards if you want the demo back to its starting state.
+3. In the dashboard, create a flag named `weekly_digest` in the Pulseboard project, turned **on** in Development.
+4. Go back to the **Overview** and click the toolbar's refresh button.
 
-## 10. Leave preview
+   **Expected:** a **Get this dashboard every Monday** card appears, the badge turns green with **Setup OK**, and the card says no problems were found.
+
+5. Run `pnpm seed` to remove `weekly_digest` again and put the demo back to its starting state.
+
+## 11. Leave preview
 
 1. Make a change or view as someone, then click **Exit preview** on the banner.
 
    **Expected:** every change is cleared, you're back to your own view, and the banner disappears.
 
-## 11. Keyboard and small screens
+## 12. Keyboard and small screens
 
 1. Press <kbd>Shift</kbd>+<kbd>F</kbd> twice.
 
@@ -262,28 +310,30 @@ To check Flagsmith itself, open <http://localhost:8100> and log in as `demo@chai
 
    **Expected:** the panel closes.
 
-3. Click the shop's **Delivery address** box and type a capital **F**.
+3. Press <kbd>⌘</kbd>+<kbd>K</kbd> (or click **Search or jump to…**) and type a capital **F**.
 
-   **Expected:** it types normally, and the toolbar doesn't toggle.
+   **Expected:** Pulseboard's search gets the letter, and the toolbar doesn't toggle. Press <kbd>Esc</kbd>.
 
 4. In Chrome DevTools, turn on the device toolbar and pick a phone.
 
    **Expected:** the panel becomes a bottom sheet and the banner moves to the top.
 
-## 12. Automated checks
+## 13. Automated checks
 
 ```sh
 pnpm test        # unit tests, including tests against the real Flagsmith SDK
 pnpm typecheck   # TypeScript, both packages
 pnpm build       # the library and the demo
+pnpm e2e         # this guide, automated, in Chrome, Firefox, WebKit and two phones
 ```
 
 ## Troubleshooting
 
 | What you see | Fix |
 | --- | --- |
-| "Almost there" instead of the shop | Run `pnpm seed`. It writes `examples/chai-shop/.env.local`. |
+| "Almost there" instead of Pulseboard | Run `pnpm seed`. It writes `examples/pulseboard/.env.local`. |
 | `pnpm flagsmith:up` fails | Make sure Docker Desktop is running. Port 8100 must be free. |
+| The demo isn't in its starting state | Run `pnpm seed` again. It resets every flag and removes `weekly_digest`. |
 | The toolbar remembers odd changes | Click **Exit preview**, or clear the `flagsmith-toolbar` key in the browser's local storage. |
 | The dashboard's experiment results stay empty | Events are sent every 3 seconds; click **Refresh** under Results and give the task processor a minute. |
 | You want a clean start | Run `pnpm flagsmith:reset` (this deletes all Flagsmith data), then `pnpm flagsmith:up` and `pnpm seed`. |

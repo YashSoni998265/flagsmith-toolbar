@@ -1,64 +1,94 @@
 # Flagsmith Toolbar
 
-**A customer says your homepage looks different for her than for her friend. Why?** Flagsmith knows, but your app never tells you. Add one line, press <kbd>Shift</kbd>+<kbd>F</kbd>, and it does.
+**A Pro customer writes in: "My colleague has AI Insights. I don't. Is my account broken?"** Flagsmith knows why, but your app never tells you. Add one line, press <kbd>Shift</kbd>+<kbd>F</kbd>, and it does.
 
-![Opening Flagsmith Toolbar in the Chai Shop demo and viewing the page as Priya, a Pro member in India](docs/images/demo.gif)
+![Opening Flagsmith Toolbar in Pulseboard, viewing the app as Kabir, and comparing him with Priya: AI Insights is in a 50% rollout that includes him and not her](docs/images/demo.gif)
 
-A developer toolbar for [Flagsmith](https://flagsmith.com), the open-source feature flag platform. It shows every flag on the page and why it has its value. You can flip flags just for you, see your app as any user, and compare two users side by side. It checks that your experiment's exposures are recorded and catches setup mistakes. It's built on, and tested against, self-hosted Flagsmith 2.295.
+A developer toolbar for [Flagsmith](https://flagsmith.com), the open-source feature flag platform. It shows every flag your app reads, page by page, and why each one has its value. You can flip flags just for you, see your app as any user, and compare two users side by side. It checks that your experiments record their exposures and catches setup mistakes. It's built on, and tested against, self-hosted Flagsmith 2.295.
 
 ## Why
 
-Flagsmith decides what each user sees, but your app never shows you. To answer "why is this button showing?" or "what does a Pro user in India see?", you jump between the app and the dashboard, create test users, and ask a teammate to flip a flag, which changes it for everyone.
+Flagsmith decides what each user sees, but your app never shows you. Real apps have dozens of flags: plans, betas, gradual rollouts, kill switches, config values, experiments. To answer "why does she see this and he doesn't?", you jump between the app and the dashboard, create test users, and ask a teammate to flip a flag, which changes it for everyone.
 
 LaunchDarkly and Unleash both ship a developer toolbar for this, and Flagsmith's own JavaScript SDK has an open request for one ([flagsmith-js-client#233](https://github.com/Flagsmith/flagsmith-js-client/issues/233)). This is that toolbar. It follows the API sketched in that issue, and it uses the evaluation reasons that Flagsmith added in version 2.295 to explain every flag.
 
 ## What it does
 
-- **Every flag on the page.** Flags this page actually reads are marked, and you can filter to just those.
-- **Why each flag has its value**, in plain words: "Segment: Pro members", "Set for this user", "Split test: 50% bucket", "No rule matched". It uses the `reason` Flagsmith now sends with every flag.
-- **Try the other side.** Flip any flag or change its value just for you. A banner shows you're in preview, and nothing changes in Flagsmith.
-- **View as anyone.** Pick a ready-made user or type any traits. Flagsmith evaluates them live with its real segments and splits, as a transient identity, so nothing is saved.
-- **Compare two users.** Pick any two users and see only the flags that differ, with each one's value and reason side by side: "Priya: Segment: Pro members · Arjun: No rule matched".
-- **Experiments.** See which experiment each user is in, their variant, and whether the page recorded the exposure. A page that shows a variant but never records it is flagged, because that user is never counted. While you preview, the toolbar holds events back, so test visits never count in real results.
-- **Setup check.** A badge in the header catches common mistakes: a flag the page reads that doesn't exist in Flagsmith (with "did you mean"), a server-side key in the browser, flags from the cache instead of Flagsmith, missing reasons, and events tracked while `enableEvents` is off.
-- **Share a preview.** Copy a link that opens the page in exactly your state: the same user and the same flag changes.
+- **Every flag your app reads, page by page.** The list starts with the flags this page reads, then the rest. It follows single-page apps as you move between pages, and each flag shows where it was read. Each flag is labelled On/off, Text, Number, JSON or Variant.
+- **Why each flag has its value**, in plain words: "Segment: AI Insights rollout", "Set for this user", "Split test: 50% bucket", "No rule matched". It uses the `reason` Flagsmith now sends with every flag.
+- **Try the other side.** Flip any flag, or change its value, just for you: text, numbers or JSON. A banner shows you're in preview, and nothing changes in Flagsmith.
+- **View as anyone.** Pick a real customer, a ready-made persona, or type any traits. Flagsmith evaluates them live with its real segments, rollouts and splits.
+- **Compare two users.** See only the flags that differ, with each user's value and reason side by side: "Priya: No rule matched · Kabir: Segment: AI Insights rollout".
+- **Experiments.** See which experiment each user is in, their variant, and whether the page recorded the exposure. A page that shows a variant but never records it is flagged, because that user is never counted. While you preview, the toolbar holds events back, so your test visits never count in real results.
+- **Setup check.** A badge catches common mistakes:
+  - a flag the app reads that doesn't exist in Flagsmith, on any page you've visited, with a "did you mean";
+  - a server-side key in the browser;
+  - flags from the cache instead of Flagsmith;
+  - missing reasons;
+  - events tracked while `enableEvents` is off;
+  - experiment variants without a key.
+- **Share a preview.** Copy a link that opens the app in exactly your state: the same user and the same flag changes.
 - **Report a bug.** Copy the page's flag state as a Markdown table for a GitHub issue or Jira ticket.
 - **Open in Flagsmith and refresh.** Jump from any flag to it in your dashboard, and pull the latest flags without reloading. Flags that just changed in Flagsmith are highlighted.
 
-| Compare two users | Experiments |
+| Compare two users | View as a customer |
 | --- | --- |
-| ![Compare: 3 of 6 flags differ between Priya and Arjun, each with its reason](docs/images/compare.png) | ![Experiments: Kabir is in "Annual plan first" and his exposure was recorded](docs/images/experiments.png) |
-| **View as** | **Setup check** |
-| ![Viewing the page as Priya: Pro members and India customers segments explained](docs/images/view-as.png) | ![Setup check: the page reads winter_menu, which isn't in Flagsmith](docs/images/setup-check.png) |
+| ![Compare: 2 of 29 flags differ between Priya and Kabir; ai_insights is in a rollout that includes Kabir](docs/images/compare.png) | ![Viewing Pulseboard as Kabir: AI Insights appears, and the toolbar says why](docs/images/view-as.png) |
+| **Follows your app** | **Experiments** |
+| ![On the Settings page, the toolbar lists the 8 flags that page reads first, then the other 21](docs/images/pages.png) | ![Billing: the signed-in user is in "Annual plan first" and the exposure was recorded](docs/images/experiments.png) |
 
 ## Try the demo
 
-The demo is **Chai Shop**, a small storefront whose every section is driven by a flag, running on a self-hosted Flagsmith. You need Docker, Node 20 or newer, and pnpm.
+The demo is **Pulseboard**, a product-analytics app with five pages and 29 flags, running on a self-hosted Flagsmith:
+- Free, Pro and Enterprise plans, decided by segments;
+- AI Insights rolling out to 50% of Pro users;
+- a beta program, and an early-access feature for one named customer;
+- kill switches for Slack and live updates;
+- text, number and JSON config values;
+- three flags only Pulseboard's other apps read;
+- a pricing experiment.
+
+You need Docker, Node 20 or newer, and pnpm.
 
 ```sh
 pnpm install
 pnpm flagsmith:up   # self-hosted Flagsmith 2.295.2 on http://localhost:8100
-pnpm seed           # the demo project: 6 flags, 2 segments, a 50/50 split, an identity override
-pnpm dev            # Chai Shop on http://localhost:5173
-pnpm simulate 800   # optional: simulated visitors for the experiment, so the dashboard has results
+pnpm seed           # the Pulseboard project, set up with the Flagsmith CLI
+pnpm dev            # Pulseboard on http://localhost:5173
+pnpm simulate       # optional: 3,000 simulated visitors for the pricing experiment
 ```
 
-Open <http://localhost:5173> and click **Flags** in the corner, or press <kbd>Shift</kbd>+<kbd>F</kbd>. Click **Sign in as Kabir** to join the pricing experiment. The shop also has one deliberate mistake for the setup check to find. The Flagsmith dashboard is at <http://localhost:8100>; log in as `demo@chai-shop.local` with the password `ChaiShop-Demo-2026!` (local demo only).
+Open <http://localhost:5173> and click **Flags** in the corner, or press <kbd>Shift</kbd>+<kbd>F</kbd>. You're signed in as Aarav, on Brightpath's Free plan. Then try the support ticket:
+1. **Compare** Priya Sharma with Kabir Mehta.
+2. **View as** either of them.
 
-[TESTING.md](TESTING.md) walks through every feature step by step.
+Pulseboard also reads one flag that nobody created, for the setup check to find.
+
+The Flagsmith dashboard is at <http://localhost:8100>. Log in as `demo@pulseboard.local` with the password `Pulseboard-Demo-2026!` (local demo only).
+
+[TESTING.md](TESTING.md) walks through every feature step by step. Running `pnpm seed` again puts the demo back to its starting state.
 
 ### The experiment
 
-The shop runs one real A/B test on Flagsmith Experimentation, self-hosted:
+Pulseboard runs one A/B test on Flagsmith Experimentation, self-hosted:
 
-- **Hypothesis:** showing the annual plan first gets more visitors to click Subscribe, because it leads with the best value.
-- **Versions behind a flag:** `pricing_layout`, `monthly_first` (control) or `annual_first`, split 50/50 among identified visitors.
-- **Metric:** `subscribe_clicked` events, sent by the shop's Subscribe buttons.
-- **Traffic:** `pnpm simulate 800` sends 800 simulated visitors. Flagsmith decides who joins and which version each sees. The script then has visitors click Subscribe at click rates it states openly (10% for the control, 14% for annual first), so the result is Flagsmith's analysis of that behaviour.
-- **Result** (in the dashboard under **Experiments**): 420 and 380 visitors; 11.0% and 15.3% clicked; annual first wins with a 94% chance to be best and +39.4% lift.
+- **Hypothesis:** leading with the annual plan gets more Free workspaces to click Subscribe, because it shows the best value first.
+- **Versions behind a flag:** `pricing_layout` is `monthly_first` (the control) or `annual_first`, split 50/50 among identified users.
+- **Metrics:**
+  - `subscribe_clicked`, from the Subscribe buttons, expected to go up;
+  - a guardrail, `help_requested`, from "Ask us", which shouldn't go up if annual-first is clear.
+- **Traffic:** `pnpm simulate` sends 3,000 simulated visitors.
+  - Flagsmith decides who joins and which version each one sees.
+  - The script then clicks at rates it states openly: Subscribe 10% for the control and 14% for annual-first, and help 4% for both.
+  - So the result is Flagsmith's analysis of that behaviour, and it's simulated traffic.
+- **Result** (in the dashboard, under **Experiments**):
+
+  | Metric | Monthly first | Annual first | Lift, with Flagsmith's interval | Reading |
+  | --- | --- | --- | --- | --- |
+  | Subscribe clicks | 9.8% of 1,322 | 14.3% of 1,307 | +45.5%, from +14.9% to +76.1% | Annual first wins: the whole interval is above zero, with a 99.8% chance to be best |
+  | Help requests (guardrail) | 3.5% | 4.4% | +25.3%, from −22.4% to +73.1% | No evidence of harm, but the interval is wide. More traffic would narrow it before we'd call it safe |
 
 The toolbar is how you trust those numbers. It shows each user's variant, checks that the page records the exposure, and holds events back while you preview, so your own test visits never reach the results.
-
 
 ## Add it to your app
 
@@ -71,8 +101,8 @@ import FlagsmithToolbar from 'flagsmith-toolbar';
 FlagsmithToolbar.init(flagsmith, {
   enabled: import.meta.env.DEV, // keep it out of production
   personas: [
-    { name: 'Pro user in India', traits: { country: 'IN', plan: 'pro' } },
-    { name: 'Beta tester', identifier: 'beta-tester-1' },
+    { name: 'Priya (real customer)', identifier: 'priya@lumenlabs.io' },
+    { name: 'Any Pro user in India', traits: { plan: 'pro', country: 'IN' } },
   ],
 });
 
@@ -80,7 +110,12 @@ FlagsmithToolbar.show(); // or press Shift+F
 FlagsmithToolbar.hide();
 ```
 
-Call `init` before or after `flagsmith.init()`. It works with React (`FlagsmithProvider`), plain JavaScript, or any framework that uses the Flagsmith JS SDK. A script-tag build (`dist/index.global.js`) puts `window.FlagsmithToolbar` on the page.
+Call `init` before or after `flagsmith.init()`. It works with:
+- React (`FlagsmithProvider`);
+- plain JavaScript;
+- any framework that uses the Flagsmith JS SDK.
+
+A script-tag build (`dist/index.global.js`) puts `window.FlagsmithToolbar` on the page.
 
 To keep the toolbar out of your production bundle entirely, load it only in development:
 
@@ -94,7 +129,7 @@ if (import.meta.env.DEV) {
 | Option | Default | What it does |
 | --- | --- | --- |
 | `enabled` | `true` | Set to `false` to turn the toolbar off, for example in production |
-| `personas` | `[]` | Ready-made users for the "View as" tab. Use `identifier` for a real identity, or `traits` alone for a transient one |
+| `personas` | `[]` | Users for the "View as" tab. Use `identifier` for a real identity (Flagsmith uses its stored traits and overrides), or `traits` alone for a made-up user that's never saved |
 | `dashboardUrl`, `projectId` | | Turn on "Open in Flagsmith" links |
 | `layout` | `'overlay'` | `'push'` makes room for the panel on wide screens instead of covering the page |
 | `position` | `'right'` | `'left'` or `'right'` |
@@ -102,53 +137,83 @@ if (import.meta.env.DEV) {
 | `open` | `false` | Open the panel straight away |
 | `storageKey` | `'flagsmith-toolbar'` | Where your changes are saved in `localStorage` |
 
+While the panel is open, the toolbar sets `<html data-flagsmith-toolbar="open">`, so your app can react to it. Pulseboard uses it to label each part of the page with its flag, and to fold its sidebar.
+
 ## How it uses Flagsmith
 
 ### Self-hosted Flagsmith
 
-The demo runs Flagsmith 2.295.2 from [`docker/docker-compose.yml`](docker/docker-compose.yml): Postgres, the API and dashboard, the task processor, and Experimentation storing events in Postgres. The toolbar shows which instance it's connected to.
+The demo runs Flagsmith 2.295.2 from [`docker/docker-compose.yml`](docker/docker-compose.yml):
+- Postgres;
+- the API and dashboard;
+- the task processor;
+- Experimentation, storing its events in Postgres.
+
+The toolbar shows which instance it's connected to.
+
+### The Flagsmith CLI
+
+[`scripts/seed.mjs`](scripts/seed.mjs) sets up Pulseboard with Flagsmith's new CLI ([`@flagsmith/cli`](https://github.com/Flagsmith/flagsmith-cli) v2):
+- `project create` and `environment create`;
+- `feature create` for 29 flags, and `feature variant add` for the experiment's variant key;
+- `segment create` for 8 segments;
+- `flag update --segment` for every segment override, and `flag update --identifier` for an identity override;
+- `evaluate --persist` to store the demo customers with their traits.
+
+The REST API covers the rest: the organisation, a short-lived admin key for the CLI, and the experiment. You can check any answer the toolbar gives from a terminal, with the environment key from `examples/pulseboard/.env.local`:
+
+```sh
+FLAGSMITH_API_URL=http://localhost:8100 FLAGSMITH_ENVIRONMENT=<key> pnpm exec flagsmith evaluate --identity kabir@lumenlabs.io
+# ai_insights   on   TARGETING_MATCH; segment=AI Insights rollout
+```
+
+### Segments, rollouts and identities
+
+- **Segments:** eight of them, built from plan, country, workspace age and a beta trait. Pulseboard sends these as traits for the signed-in user.
+- **Percentage rollout:** "AI Insights rollout" is a 50% split of Pro users.
+- **View as:** for a real customer, the toolbar uses that identity, so its stored traits and identity overrides apply. Personas made of traits alone are evaluated as transient identities, so Flagsmith stores nothing.
+
+### Remote config and multivariate flags
+
+Values are typed: text (`announcement_bar`), numbers (`seat_limit`, `data_retention_days`) and JSON (`kpi_cards`), each overridden per segment. Split-test buckets are shown with their weight. Changing a value just for you drops the variant, so the app never sees a mismatched one.
 
 ### Evaluation reasons
 
-Since Flagsmith 2.295 and `@flagsmith/flagsmith` 12.6, every flag comes with a `reason`, such as `TARGETING_MATCH; segment=Pro members` or `SPLIT; weight=50.0`. The toolbar turns each reason into a sentence ([`src/reasons.ts`](packages/flagsmith-toolbar/src/reasons.ts)).
-
-### Identities, traits and segments
-
-"View as" calls the SDK's `setContext` with a transient identity and transient traits, so Flagsmith evaluates real segment rules and stores nothing. A persona with an `identifier` uses that real identity, so its identity overrides apply.
-
-### Multivariate flags and splits
-
-Split-test buckets are shown with their weight. Changing a value just for you drops the variant, so the app never sees a mismatched one.
+Since Flagsmith 2.295 and `@flagsmith/flagsmith` 12.6, every flag comes with a `reason`, such as `TARGETING_MATCH; segment=Pro plan` or `SPLIT; weight=50.0`. The toolbar turns each reason into a sentence ([`src/reasons.ts`](packages/flagsmith-toolbar/src/reasons.ts)).
 
 ### Experimentation
 
-The seed script creates a real experiment, "Annual plan first", on the `pricing_layout` flag, measured by `subscribe_clicked` events. Self-hosted Flagsmith stores the events in its own Postgres database (a warehouse connection with `source: flagsmith_database`), and its dashboard shows the results. The shop records exposures with `useExperiment`.
+- **The experiment:** the seed creates "Annual plan first" on `pricing_layout`, with a primary metric and a guardrail.
+- **Where the data lives:** self-hosted Flagsmith stores the events in its own Postgres database, through a warehouse connection with `source: flagsmith_database`.
+- **Recording exposures:** Pulseboard records them with `useExperiment`.
+- **What the toolbar watches:** it reads the `experiment` Flagsmith sends with each flag, and watches `getExperimentFlag`, `trackExposureEvent` and `trackEvent`. While you preview, it holds those events back instead of passing them to the SDK.
 
-The toolbar reads the `experiment` Flagsmith sends with each flag, and watches `getExperimentFlag`, `trackExposureEvent` and `trackEvent`. It shows each user's variant and whether the exposure was recorded. While you preview, it holds those events back instead of passing them to the SDK, so your test visits never reach the results.
+### What we found in Flagsmith along the way
 
-### Management API
-
-[`scripts/seed.mjs`](scripts/seed.mjs) builds the whole demo through the API: organisation, project, environment, flags, a multivariate flag, segments, segment overrides, an identity and an identity override. It's safe to run again.
-
-### Dashboard links
-
-"Open in Flagsmith" opens the flag in your dashboard, self-hosted or cloud.
+Building this surfaced three problems, which we've worked around and plan to report:
+- **Percentage split without a property:** creating a segment with a `PERCENTAGE_SPLIT` condition and no `property` returns a 500. The segment serializer reads `condition["property"]`, and a blank or null property is rejected with a 400. Pulseboard uses `"$.identity.key"`, which the engine hashes the same way.
+- **Updating a variant:** a partial update of a multivariate option (`PATCH .../mv-options/{id}/`) returns a 500 unless every field is sent. That also breaks the CLI's `feature variant update`.
+- **Variant keys in the CLI:** `flagsmith feature create --variants` drops each variant's `key`, and Experimentation needs that key to count exposures. The seed adds variants with `feature variant add --key` instead.
 
 ## How it works
 
-The Flagsmith JS SDK keeps its flags in `flagsmith.flags`, and `hasFeature`, `getValue` and `getAllFlags` all read from there. The toolbar replaces that field with a getter that layers your changes on top, while Flagsmith keeps writing real flags through the setter. Then it calls the SDK's own change listeners, so React hooks and `onChange` update as if Flagsmith had sent new flags. It wraps the SDK's event methods the same way, which is how it sees exposures and holds them back during a preview. `destroy()` puts everything back.
+- **Reading flags:** the Flagsmith JS SDK keeps its flags in `flagsmith.flags`, and `hasFeature`, `getValue` and `getAllFlags` all read from there. The toolbar replaces that field with a getter that layers your changes on top, while Flagsmith keeps writing real flags through the setter.
+- **Updating your app:** it then calls the SDK's own change listeners, so React hooks and `onChange` update as if Flagsmith had sent new flags.
+- **Events:** it wraps the SDK's event methods the same way, which is how it sees exposures and holds them back during a preview.
+- **Pages:** it notices page changes through `history.pushState`, `replaceState`, `popstate` and `hashchange`.
+- **Clean-up:** `destroy()` puts everything back.
 
-"Compare" asks Flagsmith's own endpoints for each user's flags with the client-side key your app already uses, so your page and the SDK are never touched.
+"Compare" asks Flagsmith's own endpoints for each user's flags, with the client-side key your app already uses, so your page and the SDK are never touched.
 
 The panel is a small Preact app inside a Shadow DOM, so your page's styles and the toolbar's never mix. Preact is bundled in, so it doesn't matter which framework your app uses.
 
 ## Safety
 
 - Pass `enabled: false` in production. `enabled: import.meta.env.DEV` is a good default.
-- Your changes live only in your browser. "View as" and "Compare" use transient identities, so Flagsmith stores nothing (the demo confirmed this against the API).
+- Your changes live only in your browser. "View as" and "Compare" never create users in Flagsmith (the tests check this against the API).
 - While you preview, Experimentation events are held back, so they never reach your results.
 - It only uses the client-side environment key your app already has.
-- It never takes your app down: bad saved state is ignored, and if it can't start, it logs and steps aside.
+- It never takes your app down. Bad saved state is ignored, and if it can't start, it logs and steps aside.
 - It works on pages with a strict Content-Security-Policy, because it doesn't need inline styles.
 
 ## Project layout
@@ -156,12 +221,13 @@ The panel is a small Preact app inside a Shadow DOM, so your page's styles and t
 | Path | What's there |
 | --- | --- |
 | [`packages/flagsmith-toolbar`](packages/flagsmith-toolbar) | The toolbar library, with unit tests that run against the real Flagsmith SDK |
-| [`examples/chai-shop`](examples/chai-shop) | The demo shop (React and Vite) |
+| [`examples/pulseboard`](examples/pulseboard) | The demo app (React, React Router and Vite) |
 | [`docker`](docker) | Self-hosted Flagsmith for local development |
-| [`scripts/seed.mjs`](scripts/seed.mjs) | Seeds the demo project through the Flagsmith API |
+| [`scripts/seed.mjs`](scripts/seed.mjs) | Sets up the demo with the Flagsmith CLI |
+| [`scripts/simulate-traffic.mjs`](scripts/simulate-traffic.mjs) | Simulated visitors for the experiment |
 
 ```sh
-pnpm test        # unit and controller tests, run against the real Flagsmith JS SDK
+pnpm test        # 112 unit and controller tests, run against the real Flagsmith JS SDK
 pnpm typecheck   # TypeScript, both packages
 pnpm build       # library (ESM, CJS, script tag, types) and demo
 pnpm e2e         # the testing guide in Chrome, Firefox, WebKit and two phones, against self-hosted Flagsmith
