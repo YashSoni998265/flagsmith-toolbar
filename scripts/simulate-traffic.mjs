@@ -1,33 +1,36 @@
 #!/usr/bin/env node
 /**
- * Sends simulated visitors through the "Annual plan first" experiment, so the
- * self-hosted Flagsmith has real data to analyse.
+ * Sends simulated visitors to Pulseboard's plans page, through the "Annual plan
+ * first" experiment, so the self-hosted Flagsmith has data to analyse.
  *
  * Each visitor is a transient identity, so Flagsmith saves no users. Flagsmith
  * itself decides who joins the experiment and which version they see, exactly as
- * it does for the shop. Each visitor then records an exposure, and some click
- * Subscribe. The click rates are this script's assumption, stated below, so the
- * winner is whatever Flagsmith's stats engine concludes from that behaviour.
+ * it does for the app. Each visitor then records an exposure; some click
+ * Subscribe, and a few ask for help (the guardrail metric). The rates are this
+ * script's assumption, stated below, so the result is whatever Flagsmith's stats
+ * engine concludes from that behaviour. It's simulated traffic, and says so.
  *
- * Usage: pnpm simulate [visitors]       (default 800)
+ * Usage: pnpm simulate [visitors]       (default 3000)
  * Needs `pnpm seed` first. Optional env: FLAGSMITH_URL, SEED_EMAIL, SEED_PASSWORD.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const VISITORS = Number(process.argv[2] ?? 800);
+const VISITORS = Number(process.argv[2] ?? 3000);
 /** The behaviour being simulated: how often each version's visitors click Subscribe. */
 const CLICK_RATE = { control: 0.1, annual_first: 0.14 };
+/** The guardrail: how often visitors ask for help. The same for both versions, so it shouldn't move. */
+const HELP_RATE = 0.04;
 const FEATURE = 'pricing_layout';
 const EXPERIMENT = 'Annual plan first';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const envText = readFileSync(join(here, '..', 'examples', 'chai-shop', '.env.local'), 'utf8');
+const envText = readFileSync(join(here, '..', 'examples', 'pulseboard', '.env.local'), 'utf8');
 const envValue = (name) => envText.match(new RegExp(`^${name}=(.*)$`, 'm'))?.[1]?.trim();
 const API = (process.env.FLAGSMITH_URL ? `${process.env.FLAGSMITH_URL.replace(/\/$/, '')}/api/v1/` : envValue('VITE_FLAGSMITH_API')) ?? '';
 const ENVIRONMENT_KEY = envValue('VITE_FLAGSMITH_ENVIRONMENT_KEY');
-if (!API || !ENVIRONMENT_KEY) throw new Error('Run `pnpm seed` first: examples/chai-shop/.env.local is missing.');
+if (!API || !ENVIRONMENT_KEY) throw new Error('Run `pnpm seed` first: examples/pulseboard/.env.local is missing.');
 
 // A small seeded random generator, so a run can be repeated exactly.
 let seed = Number(process.env.SIM_SEED ?? Date.now() % 100000);
@@ -62,7 +65,11 @@ const sdk = (method, path, body) => call(method, path, body, { 'X-Environment-Ke
 /** One visitor: Flagsmith evaluates them, then they see the plans and maybe click Subscribe. */
 async function visit(index, runId, events, tally) {
   const identifier = `sim-${runId}-${index}`;
-  const traits = { country: pick(['IN', 'IN', 'US', 'GB']), plan: random() < 0.2 ? 'pro' : 'free' };
+  const traits = {
+    country: pick(['IN', 'IN', 'IN', 'US', 'US', 'GB', 'DE', 'BR']),
+    plan: random() < 0.85 ? 'free' : 'pro',
+    workspace_age_days: Math.floor(random() * 400),
+  };
   const answer = await sdk('POST', 'identities/', {
     identifier,
     transient: true,
@@ -77,19 +84,23 @@ async function visit(index, runId, events, tally) {
   const seen = Date.now() - 30_000 - Math.floor(random() * 20 * 60_000);
   // What getExperimentFlag / useExperiment send for this visitor.
   events.push({ event: '$flag_exposure', feature_name: FEATURE, identifier, value: variant, traits, metadata: { experiment_id: experiment.id }, timestamp: seen });
-  const bucket = (tally[variant ?? 'none'] ??= { visitors: 0, clicks: 0 });
+  const bucket = (tally[variant ?? 'none'] ??= { visitors: 0, clicks: 0, help: 0 });
   bucket.visitors++;
   if (random() < (CLICK_RATE[variant] ?? CLICK_RATE.control)) {
     bucket.clicks++;
     const plan = flag.feature_state_value === 'annual_first' ? (random() < 0.6 ? 'annual' : 'monthly') : random() < 0.6 ? 'monthly' : 'annual';
     events.push({ event: 'subscribe_clicked', feature_name: null, identifier, value: plan, traits, metadata: null, timestamp: seen + 2000 + Math.floor(random() * 20_000) });
   }
+  if (random() < HELP_RATE) {
+    bucket.help++;
+    events.push({ event: 'help_requested', feature_name: null, identifier, value: null, traits, metadata: null, timestamp: seen + 1000 + Math.floor(random() * 20_000) });
+  }
 }
 
 async function login() {
   const { key } = await call('POST', 'auth/login/', {
-    email: process.env.SEED_EMAIL ?? 'demo@chai-shop.local',
-    password: process.env.SEED_PASSWORD ?? 'ChaiShop-Demo-2026!',
+    email: process.env.SEED_EMAIL ?? 'demo@pulseboard.local',
+    password: process.env.SEED_PASSWORD ?? 'Pulseboard-Demo-2026!',
   });
   return (method, path, body) => call(method, path, body, { Authorization: `Token ${key}` });
 }
@@ -105,11 +116,13 @@ async function main() {
   for (let start = 0; start < events.length; start += 200) {
     await sdk('POST', `${API.replace(/v1\/?$/, '')}v1/events`, { events: events.slice(start, start + 200) });
   }
-  for (const [variant, { visitors, clicks }] of Object.entries(tally)) {
-    console.log(`  ${variant.padEnd(13)} ${String(visitors).padStart(4)} visitors, ${String(clicks).padStart(3)} clicked Subscribe`);
+  for (const [variant, { visitors, clicks, help }] of Object.entries(tally)) {
+    console.log(`  ${variant.padEnd(13)} ${String(visitors).padStart(5)} visitors, ${String(clicks).padStart(4)} clicked Subscribe, ${String(help).padStart(3)} asked for help`);
   }
   const percent = (rate) => `${Math.round(rate * 100)}%`;
-  console.log(`  sent ${events.length} events (click rates assumed: control ${percent(CLICK_RATE.control)}, annual_first ${percent(CLICK_RATE.annual_first)})`);
+  console.log(
+    `  sent ${events.length} events (rates assumed: Subscribe ${percent(CLICK_RATE.control)} for control and ${percent(CLICK_RATE.annual_first)} for annual_first; help ${percent(HELP_RATE)} for both)`,
+  );
 
   // Ask Flagsmith to analyse the experiment now rather than on its schedule.
   const admin = await login();
