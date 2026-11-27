@@ -23,8 +23,12 @@ export interface ToolbarState {
   expanded: string | null;
   /** Flags exactly as Flagsmith sent them, before your changes. */
   serverFlags: FlagMap;
-  /** Flag keys the page has read, with the time of the first read. */
+  /** The page the app is showing, as pageKey() names it. */
+  page: string;
+  /** Flag keys read on the current page, with the time of the first read there. Starts over on every page change. */
   reads: Record<string, number>;
+  /** For each flag, the pages it was read on this session, in the order they were seen. Not saved. */
+  seenOn: Record<string, string[]>;
   overrides: Overrides;
   persona: Persona | null;
   personaStatus: 'idle' | 'loading' | 'error';

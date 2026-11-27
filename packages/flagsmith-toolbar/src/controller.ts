@@ -3,6 +3,7 @@ import { fetchFlagsFor, flagsMatch } from './compare';
 import { EXPOSURE_GRACE_MS, experimentRows, exposureKey, type ExperimentRow } from './experiments';
 import { instrument, type Instrumentation } from './instrument';
 import { applyOverrides, changedKeys, withOverride, withoutOverride } from './overrides';
+import { pageKey, watchNavigation } from './pages';
 import { cloneContext, personaContext } from './personas';
 import { buildPreviewUrl, readPreviewFromUrl, stripPreviewFromUrl } from './preview-link';
 import { buildBugReport } from './snapshot';
@@ -97,7 +98,9 @@ export class ToolbarController {
       search: '',
       expanded: null,
       serverFlags: {},
+      page: pageKey(window.location),
       reads: {},
+      seenOn: {},
       overrides: shared ? shared.overrides : (saved.overrides ?? {}),
       persona: shared ? shared.persona : (saved.persona ?? null),
       personaStatus: 'idle',
@@ -130,6 +133,7 @@ export class ToolbarController {
     this.flagsSince = Date.now();
     this.store.set({ serverFlags: { ...this.instrumentation.serverFlags() } });
     this.cleanups.push(this.store.subscribe(() => this.saveIfChanged()));
+    this.cleanups.push(watchNavigation(() => this.onNavigate()));
   }
 
   start(): void {
@@ -453,12 +457,13 @@ export class ToolbarController {
     });
   }
 
-  /** Common setup mistakes on this page. */
+  /** Common setup mistakes on this page, and on the pages visited before it. */
   setupIssues(): SetupIssue[] {
-    const { serverFlags, reads, events } = this.store.get();
+    const { serverFlags, reads, seenOn, events } = this.store.get();
     return runSetupChecks({
       serverFlags,
       reads,
+      seenOn,
       environmentKey: this.connection().environmentKey,
       loadingState: this.flagsmith.loadingState,
       identity: this.currentIdentity(),
@@ -540,15 +545,34 @@ export class ToolbarController {
     const first = Object.keys(this.pendingReads).length === 0;
     this.pendingReads[key] = Date.now();
     // Batched into one update per render: the app may read many flags in a single pass.
-    if (first) {
-      queueMicrotask(() => {
-        if (this.destroyed) return;
-        const pending = this.pendingReads;
-        this.pendingReads = {};
-        this.store.set((state) => ({ reads: { ...state.reads, ...pending } }));
-        this.tickLater();
-      });
-    }
+    if (first) queueMicrotask(() => this.flushReads());
+  }
+
+  /** Moves batched reads into the store, on the page they were read on. */
+  private flushReads(): void {
+    const pending = this.pendingReads;
+    const keys = Object.keys(pending);
+    if (this.destroyed || keys.length === 0) return;
+    this.pendingReads = {};
+    this.store.set((state) => {
+      const seenOn = { ...state.seenOn };
+      for (const key of keys) {
+        const pages = seenOn[key] ?? [];
+        if (!pages.includes(state.page)) seenOn[key] = [...pages, state.page];
+      }
+      return { reads: { ...state.reads, ...pending }, seenOn };
+    });
+    this.tickLater();
+  }
+
+  /** The app may have moved to another page. Reads start over there; where each flag was read is kept. */
+  private onNavigate(): void {
+    if (this.destroyed) return;
+    const page = pageKey(window.location);
+    if (page === this.store.get().page) return;
+    // Reads batched just before the change belong to the page they happened on.
+    this.flushReads();
+    this.store.set({ page, reads: {} });
   }
 
   /** Saves right away (no debounce), so a change made just before a reload is never lost. */

@@ -19,7 +19,10 @@ export interface SetupIssue {
 
 export interface CheckInput {
   serverFlags: FlagMap;
+  /** Flags read on the current page. */
   reads: Record<string, number>;
+  /** For each flag read this session, the pages it was read on. */
+  seenOn?: Record<string, string[]>;
   environmentKey: string | null;
   loadingState: LoadingStateLike | null | undefined;
   identity: string | null;
@@ -76,15 +79,19 @@ export function runSetupChecks(input: CheckInput): SetupIssue[] {
   }
 
   if (fromServer && flagKeys.length > 0) {
-    const unknown = Object.keys(input.reads)
+    // Every flag read this session counts, not only this page's: a typo on a page you
+    // visited a minute ago is still a typo.
+    const unknown = [...new Set([...Object.keys(input.seenOn ?? {}), ...Object.keys(input.reads)])]
       .filter((key) => !(key in input.serverFlags))
       .sort();
     for (const key of unknown) {
       const guess = closestKey(key, flagKeys);
+      const pages = input.seenOn?.[key] ?? [];
+      const where = pages.length ? ` (on ${pages.slice(0, 3).join(', ')}${pages.length > 3 ? ', …' : ''})` : '';
       issues.push({
         id: `unknown-flag:${key}`,
         level: 'problem',
-        title: `This page reads "${key}", which isn't in Flagsmith`,
+        title: `This app reads "${key}"${where}, which isn't in Flagsmith`,
         detail: guess
           ? `There's no flag called "${key}", so it's always off. Did you mean "${guess}"?`
           : `There's no flag called "${key}" in this environment, so it's always off. Create it in Flagsmith, or remove it from the code.`,
