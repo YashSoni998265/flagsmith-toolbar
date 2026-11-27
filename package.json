@@ -16,7 +16,7 @@
     "seed": "node scripts/seed.mjs",
     "dev": "pnpm --filter flagsmith-toolbar build && pnpm --parallel --filter flagsmith-toolbar --filter pulseboard dev",
     "build": "pnpm -r build",
-    "typecheck": "pnpm -r typecheck",
+    "typecheck": "pnpm --filter flagsmith-toolbar build && pnpm -r typecheck",
     "test": "pnpm -r test",
     "e2e": "playwright test",
     "simulate": "node scripts/simulate-traffic.mjs"
