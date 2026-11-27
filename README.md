@@ -6,7 +6,7 @@
 
 ![Opening Flagsmith Toolbar in Pulseboard, viewing the app as Kabir, and comparing him with Priya: AI Insights is in a 50% rollout that includes him and not her](docs/images/demo.gif)
 
-A developer toolbar for [Flagsmith](https://flagsmith.com), the open-source feature flag platform. It shows every flag your app reads, page by page, and why each one has its value. You can flip flags just for you, see your app as any user, and compare two users side by side. It checks that your experiments record their exposures and catches setup mistakes. It's built on, and tested against, self-hosted Flagsmith 2.295.
+A developer toolbar for [Flagsmith](https://flagsmith.com), the open-source feature flag platform. It shows every flag your app reads, page by page, and why each one has its value. You can flip flags just for you, see your app as any user, and compare two users side by side. It checks that your experiments record their exposures and catches setup mistakes. It's built on self-hosted Flagsmith 2.295, and it works with Flagsmith Cloud too.
 
 ## Why
 
@@ -154,6 +154,17 @@ The demo runs Flagsmith 2.295.2 from [`docker/docker-compose.yml`](docker/docker
 - Experimentation, storing its events in Postgres.
 
 The toolbar shows which instance it's connected to.
+
+### Flagsmith Cloud
+
+The same toolbar works with Flagsmith Cloud. We tested the plain HTML example on a free Cloud project (`edge.api.flagsmith.com`):
+- flags and their reasons;
+- View as a segment;
+- Compare;
+- flipping a flag just for you;
+- refresh.
+
+View as and Compare saved no identities in Cloud either.
 
 ### The Flagsmith CLI
 
