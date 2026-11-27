@@ -1,118 +1,222 @@
 #!/usr/bin/env node
 /**
- * Seeds a self-hosted Flagsmith with the Chai Shop demo project, then writes
- * examples/chai-shop/.env.local so the demo app can connect to it.
+ * Seeds a self-hosted Flagsmith with the Pulseboard demo, then writes
+ * examples/pulseboard/.env.local so the app can connect to it.
  *
- * It creates (or reuses, so it is safe to run again):
- *   - a demo user, an organisation, a project and a "Development" environment
- *   - six flags, including a 50/50 multivariate split
- *   - two segments with overrides ("India customers", "Pro members")
- *   - one identity ("asha-beta-tester") with an identity override
- *   - a running experiment, "Annual plan first", on pricing_layout, measured by
- *     subscribe_clicked events stored in this Flagsmith's own Postgres database
+ * The Flagsmith CLI (@flagsmith/cli) creates the project, the environment, 29 flags,
+ * 8 segments, every override and the demo customers. The REST API covers what the
+ * CLI doesn't: signing up, the organisation, a short-lived admin API key for the
+ * CLI, and the "Annual plan first" experiment.
+ *
+ * Running it again puts the demo back to its starting state. It never duplicates
+ * anything.
  *
  * Usage: pnpm seed
  * Optional env: FLAGSMITH_URL (default http://localhost:8100), SEED_EMAIL, SEED_PASSWORD
  */
-import { writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const APP = join(ROOT, 'examples', 'pulseboard');
+const CLI = join(ROOT, 'node_modules', '@flagsmith', 'cli', 'index.js');
 const BASE = (process.env.FLAGSMITH_URL ?? 'http://localhost:8100').replace(/\/$/, '');
 const API = `${BASE}/api/v1`;
-const EMAIL = process.env.SEED_EMAIL ?? 'demo@chai-shop.local';
-const PASSWORD = process.env.SEED_PASSWORD ?? 'ChaiShop-Demo-2026!';
+const EMAIL = process.env.SEED_EMAIL ?? 'demo@pulseboard.local';
+const PASSWORD = process.env.SEED_PASSWORD ?? 'Pulseboard-Demo-2026!';
 
-const ORGANISATION = 'Chai & Co.';
-const PROJECT = 'Chai Shop';
+const ORGANISATION = 'Pulseboard';
+const PROJECT = 'Pulseboard';
 const ENVIRONMENT = 'Development';
+const USERS = JSON.parse(readFileSync(join(APP, 'src', 'demo-users.json'), 'utf8'));
 
-const FEATURES = [
-  {
-    name: 'hero_headline',
-    description: 'Headline at the top of the home page. Pro members see a different one.',
-    default_enabled: true,
-    initial_value: 'Fresh chai, delivered in 20 minutes.',
-  },
-  {
-    name: 'free_delivery_banner',
-    description: 'Free-delivery banner. Off by default, on for customers in India.',
-    default_enabled: false,
-    initial_value: 'Free delivery on every order today',
-  },
-  {
-    name: 'new_checkout',
-    description: 'The new one-tap checkout. Off for everyone except beta testers.',
-    default_enabled: false,
-  },
-  {
-    name: 'pricing_layout',
-    description: 'Which subscription plan is shown first. A 50/50 split between monthly_first and annual_first.',
-    default_enabled: true,
-    initial_value: 'monthly_first',
-    type: 'MULTIVARIATE',
-    // The key is how Experimentation tells variants apart: exposures are counted under it.
-    multivariate_options: [{ type: 'unicode', string_value: 'annual_first', key: 'annual_first', default_percentage_allocation: 50 }],
-  },
-  {
-    name: 'chai_of_the_day',
-    description: 'Remote config: the chai featured today.',
-    default_enabled: true,
-    initial_value: 'Kashmiri kahwa',
-  },
-  {
-    name: 'dark_mode',
-    description: 'Dark theme for the shop.',
-    default_enabled: false,
-  },
-];
+/** The app reads this flag, but nobody created it: a deliberate mistake for the toolbar's setup check. */
+const MISSING_FLAG = 'weekly_digest';
+
+const AI_ROLLOUT = 'AI Insights rollout';
 
 const SEGMENTS = [
-  { name: 'India customers', property: 'country', value: 'IN' },
-  { name: 'Pro members', property: 'plan', value: 'pro' },
-];
-
-const SEGMENT_OVERRIDES = [
-  { feature: 'free_delivery_banner', segment: 'India customers', enabled: true },
+  { name: 'Pro plan', description: 'Workspaces on Pro.', conditions: [['plan', 'EQUAL', 'pro']] },
+  { name: 'Enterprise plan', description: 'Workspaces on Enterprise.', conditions: [['plan', 'EQUAL', 'enterprise']] },
+  { name: 'Paid plans', description: 'Pro and Enterprise.', conditions: [['plan', 'IN', 'pro,enterprise']] },
+  { name: 'India customers', description: 'Billing country is India.', conditions: [['country', 'EQUAL', 'IN']] },
   {
-    feature: 'hero_headline',
-    segment: 'Pro members',
-    enabled: true,
-    value: 'Welcome back, Pro member. Your next chai is on us.',
+    name: 'EU customers',
+    description: 'Billing country is in the EU.',
+    conditions: [['country', 'IN', 'AT,BE,DE,DK,ES,FI,FR,IE,IT,NL,PL,PT,SE']],
+  },
+  { name: 'Beta program', description: 'Customers who joined the beta program.', conditions: [['beta', 'EQUAL', 'true']] },
+  { name: 'New workspaces', description: 'Workspaces created in the last 14 days.', conditions: [['workspace_age_days', 'LESS_THAN', '14']] },
+  {
+    name: AI_ROLLOUT,
+    description: 'Half of Pro users, picked by Flagsmith.',
+    // A percentage split normally has no property, but Flagsmith 2.295.2 answers 500 to that
+    // (the segment serializer reads condition["property"]). "$.identity.key" is what the
+    // engine hashes for a split anyway, so the result is the same.
+    conditions: [
+      ['plan', 'EQUAL', 'pro'],
+      ['$.identity.key', 'PERCENTAGE_SPLIT', '50'],
+    ],
   },
 ];
 
-const IDENTITY = {
-  identifier: 'asha-beta-tester',
-  traits: { country: 'IN', plan: 'free' },
-  overrides: [{ feature: 'new_checkout', enabled: true }],
-};
+/**
+ * Every flag and its starting state. Values are typed: numbers are stored as integers.
+ * segments: [segment, enabled, value?]; identities: [identifier, enabled].
+ */
+const FLAGS = [
+  // The app shell, on every page.
+  { name: 'announcement_bar', description: 'Text of the bar at the top of every page. Off hides the bar.', enabled: true, value: 'New: funnels now support up to 10 steps.' },
+  { name: 'dark_mode', description: 'Dark theme for the whole app.', enabled: false },
+  { name: 'command_palette', description: 'The ⌘K search in the top bar. Fully rolled out, ready to clean up.', enabled: true },
+  { name: 'support_chat', description: 'Kill switch for "Chat with support".', enabled: true },
+  // Overview
+  {
+    name: 'ai_insights',
+    description: 'AI Insights on the overview. On for Enterprise, rolling out to half of Pro.',
+    enabled: false,
+    segments: [
+      ['Enterprise plan', true],
+      [AI_ROLLOUT, true],
+    ],
+  },
+  { name: 'chart_style', description: 'Remote config: area, line or bar for the main chart.', enabled: true, value: 'area' },
+  {
+    name: 'kpi_cards',
+    description: 'Remote config (JSON): which KPI cards the overview shows, in order.',
+    enabled: true,
+    value: '["active_users","new_signups","conversion_rate","retention_d30"]',
+  },
+  {
+    name: 'data_retention_days',
+    description: 'Days of data each plan keeps.',
+    enabled: true,
+    value: 30,
+    segments: [
+      ['Pro plan', true, 90],
+      ['Enterprise plan', true, 365],
+    ],
+  },
+  { name: 'realtime_updates', description: 'Kill switch for the live visitor count.', enabled: true },
+  { name: 'onboarding_checklist', description: 'Set-up checklist for new workspaces.', enabled: false, segments: [['New workspaces', true]] },
+  // Reports
+  {
+    name: 'report_builder_v2',
+    description: 'The new report builder, in early access for named customers.',
+    enabled: false,
+    identities: [['asha@fernhill.io', true]],
+  },
+  { name: 'csv_export', description: 'Export reports as CSV. Paid plans.', enabled: false, segments: [['Paid plans', true]] },
+  { name: 'scheduled_reports', description: 'Email reports on a schedule. Enterprise.', enabled: false, segments: [['Enterprise plan', true]] },
+  {
+    name: 'funnel_step_limit',
+    description: 'The most steps a funnel can have.',
+    enabled: true,
+    value: 3,
+    segments: [
+      ['Pro plan', true, 10],
+      ['Enterprise plan', true, 20],
+    ],
+  },
+  // Team
+  {
+    name: 'seat_limit',
+    description: 'Seats included in the plan.',
+    enabled: true,
+    value: 3,
+    segments: [
+      ['Pro plan', true, 25],
+      ['Enterprise plan', true, 500],
+    ],
+  },
+  { name: 'sso_login', description: 'SAML single sign-on. Enterprise.', enabled: false, segments: [['Enterprise plan', true]] },
+  { name: 'audit_log', description: 'A log of every change in the workspace. Enterprise.', enabled: false, segments: [['Enterprise plan', true]] },
+  { name: 'guest_access', description: 'Read-only guests. Paid plans.', enabled: false, segments: [['Paid plans', true]] },
+  // Billing
+  {
+    name: 'pricing_layout',
+    description: 'Experiment "Annual plan first": which billing period the plans lead with.',
+    enabled: true,
+    value: 'monthly_first',
+    // The key is how Experimentation tells variants apart: exposures are counted under it.
+    variants: [{ key: 'annual_first', value: 'annual_first', weight: 50 }],
+  },
+  { name: 'annual_discount', description: 'Percent off for paying yearly.', enabled: true, value: 20 },
+  { name: 'trial_days', description: 'Length of the Pro trial, in days.', enabled: true, value: 14 },
+  { name: 'upi_autopay', description: 'UPI AutoPay at checkout. Customers in India.', enabled: false, segments: [['India customers', true]] },
+  // Settings
+  { name: 'slack_integration', description: "Kill switch for the Slack integration. Off while Slack's API has an incident.", enabled: false },
+  { name: 'eu_data_residency', description: 'Host data in Frankfurt. Customers in the EU.', enabled: false, segments: [['EU customers', true]] },
+  { name: 'webhooks_v2', description: 'New webhooks with retries and signing. Beta program.', enabled: false, segments: [['Beta program', true]] },
+  {
+    name: 'api_rate_limit',
+    description: 'API requests allowed per minute.',
+    enabled: true,
+    value: 100,
+    segments: [
+      ['Pro plan', true, 1000],
+      ['Enterprise plan', true, 10000],
+    ],
+  },
+  // Read by Pulseboard's other apps, never by the web app.
+  { name: 'mobile_offline_sync', description: 'Offline sync in the mobile app. The web app never reads it.', enabled: true },
+  { name: 'ingest_batch_size', description: 'Events per batch in the ingestion service. The web app never reads it.', enabled: true, value: 500 },
+  { name: 'legacy_charts', description: 'The old chart engine. Off everywhere and safe to delete.', enabled: false },
+];
 
 const EXPERIMENT = {
   name: 'Annual plan first',
   feature: 'pricing_layout',
-  hypothesis: 'Showing the annual plan first gets more visitors to click Subscribe, because it leads with the best value.',
+  hypothesis: 'Leading with the annual plan gets more Free workspaces to click Subscribe, because it shows the best value first.',
   control: 'monthly_first',
   variant: 'annual_first',
-  // Every identified visitor joins, and half of them see the annual plan first.
+  // Every identified user joins, and half of them see the annual plan first.
   rolloutPercentage: 100,
   variantPercentage: 50,
-  metric: { name: 'Subscribe clicks', description: 'A visitor clicked Subscribe on a plan.', event: 'subscribe_clicked' },
+  metrics: [
+    {
+      name: 'Subscribe clicks',
+      description: 'Someone clicked Subscribe on a plan.',
+      event: 'subscribe_clicked',
+      direction: 'up',
+      expected: 'increase',
+    },
+    {
+      // A guardrail: if leading with annual confuses people, they ask for help more.
+      name: 'Help requests',
+      description: 'Someone asked for help on the plans page.',
+      event: 'help_requested',
+      direction: 'down',
+      expected: 'not_increase',
+    },
+  ],
 };
+
+// ---------------------------------------------------------------- REST API
 
 let token = '';
 
-async function request(method, path, body, { auth = true, headers = {}, okStatuses = [] } = {}) {
+async function request(method, path, body, { auth = true, okStatuses = [] } = {}) {
   const url = path.startsWith('http') ? path : `${API}${path}`;
-  const res = await fetch(url, {
+  const init = {
     method,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(auth && token ? { Authorization: `Token ${token}` } : {}),
-      ...headers,
-    },
+    headers: { 'Content-Type': 'application/json', ...(auth && token ? { Authorization: `Token ${token}` } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  };
+  let res;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      res = await fetch(url, init);
+      break;
+    } catch (error) {
+      // A kept-alive connection can go stale while the CLI runs; try again on a new one.
+      if (attempt === 3) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
+    }
+  }
   const text = await res.text();
   let data;
   try {
@@ -128,15 +232,20 @@ async function request(method, path, body, { auth = true, headers = {}, okStatus
 
 const results = (data) => (Array.isArray(data) ? data : (data?.results ?? []));
 
+async function findOrCreate(listPath, createPath, match, payload) {
+  const existing = results((await request('GET', listPath)).data).find(match);
+  if (existing) return { item: existing, created: false };
+  return { item: (await request('POST', createPath, payload)).data, created: true };
+}
+
 async function waitForApi() {
   for (let attempt = 0; attempt < 45; attempt++) {
     try {
-      const res = await fetch(`${BASE}/health/liveness`);
-      if (res.ok) return;
+      if ((await fetch(`${BASE}/health/liveness`)).ok) return;
     } catch {
       // not up yet
     }
-    await new Promise((r) => setTimeout(r, 2000));
+    await new Promise((resolve) => setTimeout(resolve, 2000));
   }
   throw new Error(`Flagsmith did not answer at ${BASE}. Start it with: pnpm flagsmith:up`);
 }
@@ -147,21 +256,65 @@ async function authenticate() {
   const signup = await request(
     'POST',
     '/auth/users/',
-    { email: EMAIL, password: PASSWORD, re_password: PASSWORD, first_name: 'Chai', last_name: 'Demo', sign_up_type: 'NO_INVITE' },
+    { email: EMAIL, password: PASSWORD, re_password: PASSWORD, first_name: 'Pulseboard', last_name: 'Demo', sign_up_type: 'NO_INVITE' },
     { auth: false },
   );
   return signup.data.key;
 }
 
-async function findOrCreate(listPath, createPath, match, payload) {
-  const existing = results((await request('GET', listPath)).data).find(match);
-  if (existing) return { item: existing, created: false };
-  return { item: (await request('POST', createPath, payload)).data, created: true };
+// ---------------------------------------------------------------- Flagsmith CLI
+
+const cliEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('FLAGSMITH_')));
+cliEnv.FLAGSMITH_API_URL = BASE;
+cliEnv.FLAGSMITH_NO_INPUT = '1';
+
+/** The CLI only uses a self-hosted key from a variable named after the host, e.g. FLAGSMITH_API_KEY_localhost_8100. */
+function keyVariable(base) {
+  const { host } = new URL(base);
+  return host === 'api.flagsmith.com' ? 'FLAGSMITH_API_KEY' : `FLAGSMITH_API_KEY_${host.replace(/-/g, '__').replace(/[.:]/g, '_')}`;
 }
 
-function log(created, what) {
-  console.log(`  ${created ? 'created' : 'exists '}  ${what}`);
+function flagsmith(args, { json = false } = {}) {
+  try {
+    const out = execFileSync(process.execPath, [CLI, ...args, ...(json ? ['--json'] : [])], {
+      env: cliEnv,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    return json ? JSON.parse(out) : out;
+  } catch (error) {
+    const detail = String(error.stderr || error.stdout || error.message).trim().split('\n')[0];
+    throw new Error(`flagsmith ${args.join(' ')}: ${detail}`);
+  }
 }
+
+/** --value and --type arguments, so numbers are stored as integers. */
+function valueArgs(value) {
+  if (value === undefined) return [];
+  return ['--value', String(value), '--type', typeof value === 'number' ? 'integer' : 'string'];
+}
+
+function segmentRules(conditions) {
+  return JSON.stringify({
+    type: 'ALL',
+    rules: conditions.map(([property, operator, value]) => ({ type: 'ANY', conditions: [{ property, operator, value }] })),
+  });
+}
+
+/**
+ * Where Flagsmith puts an identity in a percentage split, from 0 to 100. It's
+ * Flagsmith's own formula: an MD5 of the segment's id and the identity's key.
+ */
+function splitPercentage(segmentId, identityKey) {
+  const hash = BigInt(`0x${createHash('md5').update(`${segmentId},${identityKey}`).digest('hex')}`);
+  return (Number(hash % 9999n) / 9998) * 100;
+}
+
+function log(state, what) {
+  console.log(`  ${state.padEnd(8)} ${what}`);
+}
+
+// ---------------------------------------------------------------- seed
 
 async function main() {
   console.log(`Seeding Flagsmith at ${BASE}`);
@@ -170,169 +323,171 @@ async function main() {
   console.log(`  signed in as ${EMAIL}`);
 
   const org = await findOrCreate('/organisations/', '/organisations/', (o) => o.name === ORGANISATION, { name: ORGANISATION });
-  log(org.created, `organisation "${ORGANISATION}"`);
+  log(org.created ? 'created' : 'exists', `organisation "${ORGANISATION}"`);
 
-  const project = await findOrCreate(
-    `/projects/?organisation=${org.item.id}`,
-    '/projects/',
-    (p) => p.name === PROJECT,
-    { name: PROJECT, organisation: org.item.id },
-  );
-  log(project.created, `project "${PROJECT}"`);
-  const projectId = project.item.id;
-
-  const env = await findOrCreate(
-    `/environments/?project=${projectId}`,
-    '/environments/',
-    (e) => e.name === ENVIRONMENT,
-    { name: ENVIRONMENT, project: projectId },
-  );
-  log(env.created, `environment "${ENVIRONMENT}"`);
-  const environmentId = env.item.id;
-  const environmentKey = env.item.api_key;
-
-  const features = {};
-  for (const spec of FEATURES) {
-    const { item, created } = await findOrCreate(
-      `/projects/${projectId}/features/?page_size=100`,
-      `/projects/${projectId}/features/`,
-      (f) => f.name === spec.name,
-      { project: projectId, ...spec },
-    );
-    features[spec.name] = item;
-    log(created, `flag ${spec.name}`);
+  // A short-lived admin API key for the CLI, deleted when the seed finishes.
+  const apiKey = (await request('POST', `/organisations/${org.item.id}/master-api-keys/`, { name: 'pnpm seed (deleted when it finishes)', is_admin: true })).data;
+  cliEnv[keyVariable(BASE)] = apiKey.key;
+  cliEnv.FLAGSMITH_ORGANISATION = String(org.item.id);
+  try {
+    await seedWithCli();
+  } finally {
+    await request('DELETE', `/organisations/${org.item.id}/master-api-keys/${apiKey.prefix}/`, undefined, { okStatuses: [404] });
   }
+}
 
-  const segments = {};
-  for (const spec of SEGMENTS) {
-    const { item, created } = await findOrCreate(
-      `/projects/${projectId}/segments/?page_size=100`,
-      `/projects/${projectId}/segments/`,
-      (s) => s.name === spec.name,
-      {
-        name: spec.name,
-        project: projectId,
-        rules: [
-          {
-            type: 'ALL',
-            rules: [{ type: 'ANY', rules: [], conditions: [{ property: spec.property, operator: 'EQUAL', value: spec.value }] }],
-            conditions: [],
-          },
-        ],
-      },
-    );
-    segments[spec.name] = item;
-    log(created, `segment "${spec.name}" (${spec.property} = ${spec.value})`);
-  }
+async function seedWithCli() {
+  let project = flagsmith(['project', 'list'], { json: true }).find((p) => p.name === PROJECT);
+  log(project ? 'exists' : 'created', `project "${PROJECT}"`);
+  project ??= flagsmith(['project', 'create', PROJECT], { json: true });
+  cliEnv.FLAGSMITH_PROJECT = String(project.id);
 
-  for (const spec of SEGMENT_OVERRIDES) {
-    const feature = features[spec.feature];
-    const segment = segments[spec.segment];
-    const featureSegment = await findOrCreate(
-      `/features/feature-segments/?environment=${environmentId}&feature=${feature.id}`,
-      '/features/feature-segments/',
-      (fs) => fs.segment === segment.id,
-      { feature: feature.id, segment: segment.id, environment: environmentId },
-    );
-    if (featureSegment.created) {
-      await request('POST', '/features/featurestates/', {
-        feature: feature.id,
-        environment: environmentId,
-        feature_segment: featureSegment.item.id,
-        enabled: spec.enabled,
-        ...(spec.value !== undefined ? { feature_state_value: { type: 'unicode', string_value: spec.value } } : {}),
-      });
+  let env = flagsmith(['environment', 'list'], { json: true }).find((e) => e.name === ENVIRONMENT);
+  log(env ? 'exists' : 'created', `environment "${ENVIRONMENT}"`);
+  env ??= flagsmith(['environment', 'create', ENVIRONMENT], { json: true });
+  cliEnv.FLAGSMITH_ENVIRONMENT = env.api_key;
+
+  // Flags, each reset to its starting state.
+  const features = new Map(flagsmith(['feature', 'list'], { json: true }).map((f) => [f.name, f]));
+  for (const flag of FLAGS) {
+    const isNew = !features.has(flag.name);
+    if (isNew) {
+      const created = flagsmith(
+        ['feature', 'create', flag.name, '--description', flag.description, ...(flag.enabled ? ['--enabled'] : []), ...(flag.value !== undefined ? ['--value', String(flag.value)] : [])],
+        { json: true },
+      );
+      features.set(flag.name, created);
+      for (const variant of flag.variants ?? []) {
+        // `feature create --variants` drops the key, so variants are added one by one with --key.
+        flagsmith(['feature', 'variant', 'add', flag.name, '--value', variant.value, '--key', variant.key, '--weight', String(variant.weight), '--yes']);
+      }
     }
-    log(featureSegment.created, `override ${spec.feature} for segment "${spec.segment}"`);
+    flagsmith(['flag', 'update', flag.name, flag.enabled ? '--enable' : '--disable', ...valueArgs(flag.value), '--yes']);
+    log(isNew ? 'created' : 'reset', `flag ${flag.name}`);
+  }
+  if (features.has(MISSING_FLAG)) {
+    flagsmith(['feature', 'delete', MISSING_FLAG, '--yes']);
+    log('removed', `flag ${MISSING_FLAG}, so the setup check has a missing flag to find`);
   }
 
-  // The SDK endpoint creates the identity and stores its traits in one call.
-  await request(
-    'POST',
-    '/identities/',
-    {
-      identifier: IDENTITY.identifier,
-      traits: Object.entries(IDENTITY.traits).map(([trait_key, trait_value]) => ({ trait_key, trait_value })),
-    },
-    { auth: false, headers: { 'X-Environment-Key': environmentKey } },
-  );
-  const identity = results(
-    (await request('GET', `/environments/${environmentKey}/identities/?q=${encodeURIComponent(IDENTITY.identifier)}`)).data,
-  ).find((i) => i.identifier === IDENTITY.identifier);
-  if (!identity) throw new Error(`Identity ${IDENTITY.identifier} was not found after creating it`);
-  for (const spec of IDENTITY.overrides) {
-    const feature = features[spec.feature];
-    const { item, created } = await findOrCreate(
-      `/environments/${environmentKey}/identities/${identity.id}/featurestates/`,
-      `/environments/${environmentKey}/identities/${identity.id}/featurestates/`,
-      (fs) => (fs.feature?.id ?? fs.feature) === feature.id,
-      { feature: feature.id, enabled: spec.enabled },
-    );
-    void item;
-    log(created, `identity override ${spec.feature} for "${IDENTITY.identifier}"`);
+  // Segments, with their rules reset.
+  const segments = new Map(flagsmith(['segment', 'list'], { json: true }).map((s) => [s.name, s]));
+  for (const spec of SEGMENTS) {
+    const existing = segments.get(spec.name);
+    if (existing) {
+      flagsmith(['segment', 'update', String(existing.id), '--rules', segmentRules(spec.conditions), '--yes']);
+      log('exists', `segment "${spec.name}"`);
+    } else {
+      segments.set(spec.name, flagsmith(['segment', 'create', spec.name, '--rules', segmentRules(spec.conditions), '--description', spec.description], { json: true }));
+      log('created', `segment "${spec.name}"`);
+    }
+  }
+
+  // Real customers, stored with their traits. `evaluate --persist` saves the identity.
+  for (const customer of USERS.customers) {
+    flagsmith(['evaluate', '--identity', customer.identifier, '--persist', ...Object.entries(customer.traits).flatMap(([key, value]) => ['--trait', `${key}=${value}`])]);
+    log('saved', `customer ${customer.identifier}`);
+  }
+
+  ensureRolloutStory(env, segments);
+
+  for (const flag of FLAGS) {
+    for (const [segment, enabled, value] of flag.segments ?? []) {
+      flagsmith(['flag', 'update', flag.name, '--segment', String(segments.get(segment).id), enabled ? '--enable' : '--disable', ...valueArgs(value), '--yes']);
+      log('set', `${flag.name} for segment "${segment}"${value !== undefined ? ` = ${value}` : ''}`);
+    }
+    for (const [identifier, enabled] of flag.identities ?? []) {
+      flagsmith(['flag', 'update', flag.name, '--identifier', identifier, enabled ? '--enable' : '--disable', '--yes']);
+      log('set', `${flag.name} for ${identifier}`);
+    }
   }
 
   try {
-    await seedExperiment({ projectId, environmentKey, feature: features[EXPERIMENT.feature] });
+    await seedExperiment({ projectId: project.id, environmentKey: env.api_key, featureId: features.get(EXPERIMENT.feature).id });
   } catch (error) {
     // Experimentation is in beta; the rest of the demo works without it.
-    console.log(`  skipped  experiment: ${error.message}`);
+    log('skipped', `experiment: ${error.message}`);
   }
 
-  const here = dirname(fileURLToPath(import.meta.url));
-  const envFile = join(here, '..', 'examples', 'chai-shop', '.env.local');
   writeFileSync(
-    envFile,
+    join(APP, '.env.local'),
     [
-      '# Written by `pnpm seed`. Local values for the Chai Shop demo.',
+      '# Written by `pnpm seed`. Local values for the Pulseboard demo.',
       `VITE_FLAGSMITH_API=${API}/`,
-      `VITE_FLAGSMITH_ENVIRONMENT_KEY=${environmentKey}`,
+      `VITE_FLAGSMITH_ENVIRONMENT_KEY=${env.api_key}`,
       `VITE_FLAGSMITH_DASHBOARD_URL=${BASE}`,
-      `VITE_FLAGSMITH_PROJECT_ID=${projectId}`,
-      `VITE_FLAGSMITH_ENVIRONMENT_ID=${environmentId}`,
+      `VITE_FLAGSMITH_PROJECT_ID=${project.id}`,
+      `VITE_FLAGSMITH_ENVIRONMENT_ID=${env.id}`,
       '',
     ].join('\n'),
   );
 
   console.log('\nDone.');
   console.log(`  Dashboard:        ${BASE}  (log in as ${EMAIL} / ${PASSWORD})`);
-  console.log(`  Environment key:  ${environmentKey}`);
-  console.log(`  Wrote             examples/chai-shop/.env.local`);
+  console.log(`  Environment key:  ${env.api_key}`);
+  console.log('  Wrote             examples/pulseboard/.env.local');
 }
 
-async function seedExperiment({ projectId, environmentKey, feature }) {
+/**
+ * The demo's support ticket needs Kabir inside the 50% AI Insights rollout and Priya
+ * outside it. Flagsmith buckets by hashing the segment's id with the user, so if this
+ * segment buckets them the other way, it's replaced: a new segment has a new id, and
+ * so a new hash.
+ */
+function ensureRolloutStory(env, segments) {
+  const [priya, kabir] = USERS.customers;
+  const key = (identifier) => (env.use_identity_composite_key_for_hashing === false ? identifier : `${env.api_key}_${identifier}`);
+  const spec = SEGMENTS.find((s) => s.name === AI_ROLLOUT);
+  for (let attempt = 1; attempt <= 60; attempt++) {
+    const id = segments.get(AI_ROLLOUT).id;
+    const kabirAt = splitPercentage(id, key(kabir.identifier));
+    const priyaAt = splitPercentage(id, key(priya.identifier));
+    if (kabirAt <= 50 && priyaAt > 50) {
+      log('checked', `"${AI_ROLLOUT}": Kabir is in the 50% (${kabirAt.toFixed(1)}), Priya isn't (${priyaAt.toFixed(1)})`);
+      return;
+    }
+    flagsmith(['segment', 'delete', String(id), '--yes']);
+    segments.set(AI_ROLLOUT, flagsmith(['segment', 'create', AI_ROLLOUT, '--rules', segmentRules(spec.conditions), '--description', spec.description], { json: true }));
+  }
+  throw new Error(`Could not place Kabir inside and Priya outside "${AI_ROLLOUT}"`);
+}
+
+async function seedExperiment({ projectId, environmentKey, featureId }) {
   const base = `/environments/${environmentKey}`;
   // Experiments read their events from a data store. Self-hosted Flagsmith can use its own Postgres database.
   const store = await findOrCreate(`${base}/warehouse-connections/`, `${base}/warehouse-connections/`, () => true, {
     warehouse_type: 'postgres',
     config: { source: 'flagsmith_database' },
   });
-  log(store.created, `experiment data store "${store.item.name ?? 'Flagsmith database'}"`);
+  log(store.created ? 'created' : 'exists', 'experiment data store (this Flagsmith\'s own database)');
 
-  const { metric: spec } = EXPERIMENT;
-  const metric = await findOrCreate(`${base}/experiment-metrics/`, `${base}/experiment-metrics/`, (m) => m.name === spec.name, {
-    name: spec.name,
-    description: spec.description,
-    aggregation: 'occurrence',
-    direction: 'up',
-    definition: { version: 1, event: spec.event },
-  });
-  log(metric.created, `metric "${spec.name}" (event ${spec.event})`);
+  const metrics = [];
+  for (const spec of EXPERIMENT.metrics) {
+    const metric = await findOrCreate(`${base}/experiment-metrics/`, `${base}/experiment-metrics/`, (m) => m.name === spec.name, {
+      name: spec.name,
+      description: spec.description,
+      aggregation: 'occurrence',
+      direction: spec.direction,
+      definition: { version: 1, event: spec.event },
+    });
+    metrics.push({ metric: metric.item.id, expected_direction: spec.expected });
+    log(metric.created ? 'created' : 'exists', `metric "${spec.name}" (event ${spec.event})`);
+  }
 
-  const options = results((await request('GET', `/projects/${projectId}/features/${feature.id}/mv-options/`)).data);
+  const options = results((await request('GET', `/projects/${projectId}/features/${featureId}/mv-options/`)).data);
   const variant = options.find((option) => option.string_value === EXPERIMENT.variant);
   if (!variant) throw new Error(`${EXPERIMENT.feature} has no "${EXPERIMENT.variant}" variant`);
   if (!variant.key) {
     // Without a key, exposures arrive with no variant and Experimentation can't count them.
-    // (This endpoint needs every field, even for a partial update.)
-    await request('PATCH', `/projects/${projectId}/features/${feature.id}/mv-options/${variant.id}/`, {
-      feature: feature.id,
+    // This endpoint needs every field, even for a partial update.
+    await request('PATCH', `/projects/${projectId}/features/${featureId}/mv-options/${variant.id}/`, {
+      feature: featureId,
       type: variant.type,
       string_value: variant.string_value,
       default_percentage_allocation: variant.default_percentage_allocation,
       key: EXPERIMENT.variant,
     });
-    console.log(`  updated  variant key "${EXPERIMENT.variant}" on ${EXPERIMENT.feature}`);
+    log('updated', `variant key "${EXPERIMENT.variant}" on ${EXPERIMENT.feature}`);
   }
 
   const experiment = await findOrCreate(
@@ -340,10 +495,10 @@ async function seedExperiment({ projectId, environmentKey, feature }) {
     `${base}/experiments/`,
     (x) => x.name === EXPERIMENT.name && x.status !== 'completed',
     {
-      feature: feature.id,
+      feature: featureId,
       name: EXPERIMENT.name,
       hypothesis: EXPERIMENT.hypothesis,
-      metrics: [{ metric: metric.item.id, expected_direction: 'increase' }],
+      metrics,
       experiment_rollout: {
         enabled: true,
         rollout_percentage: EXPERIMENT.rolloutPercentage,
@@ -352,10 +507,10 @@ async function seedExperiment({ projectId, environmentKey, feature }) {
       },
     },
   );
-  log(experiment.created, `experiment "${EXPERIMENT.name}" on ${EXPERIMENT.feature}`);
+  log(experiment.created ? 'created' : 'exists', `experiment "${EXPERIMENT.name}" on ${EXPERIMENT.feature}`);
   if (experiment.item.status === 'created') {
     await request('POST', `${base}/experiments/${experiment.item.id}/start/`);
-    console.log(`  started  experiment "${EXPERIMENT.name}"`);
+    log('started', `experiment "${EXPERIMENT.name}"`);
   }
 }
 
