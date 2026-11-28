@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { FlagsmithAdmin, flagRow, openApp, openToolbar, pageTitle, panel, tab } from './support';
+import { FlagsmithAdmin, flagRow, go, openApp, openToolbar, pageTitle, panel, tab } from './support';
 
 // Security, robustness and accessibility.
 
@@ -77,8 +77,12 @@ test.describe('security', () => {
 });
 
 test.describe('accessibility', () => {
-  for (const name of ['Flags', 'View as', 'Compare', 'Share', 'Experiments']) {
-    test(`the ${name} tab has no serious accessibility problems`, async ({ page }) => {
+  // The toolbar follows the system's light or dark mode, so each tab is checked in both.
+  for (const [name, scheme] of ['Flags', 'View as', 'Compare', 'Share', 'Experiments'].flatMap((tabName) =>
+    (['light', 'dark'] as const).map((colorScheme) => [tabName, colorScheme] as const),
+  )) {
+    test(`the ${name} tab has no serious accessibility problems (${scheme} mode)`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
       await openToolbar(page);
       await tab(page, name === 'Flags' ? /Flags/ : name).click();
       if (name === 'Compare') await expect(panel(page).locator('.fst-compare-summary')).toBeVisible();
@@ -91,6 +95,20 @@ test.describe('accessibility', () => {
       expect(serious).toEqual([]);
     });
   }
+
+  test("Pulseboard's dark theme has no serious accessibility problems on any page", async ({ page }) => {
+    await openToolbar(page);
+    await flagRow(page, 'dark_mode').getByRole('switch').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    for (const name of ['Overview', 'Reports', 'Team', 'Billing', 'Settings'] as const) {
+      await go(page, name);
+      const results = await new AxeBuilder({ page }).analyze();
+      const serious = results.violations
+        .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+        .map((v) => `${name} · ${v.id}: ${v.nodes.map((n) => JSON.stringify(n.target)).join(', ')}`);
+      expect(serious).toEqual([]);
+    }
+  });
 
   for (const path of ['/reports', '/team', '/billing', '/settings']) {
     test(`Pulseboard's ${path} page has no serious accessibility problems`, async ({ page }) => {

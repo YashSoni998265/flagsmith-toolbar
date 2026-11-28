@@ -27,6 +27,7 @@ export const css = /* css */ `
   font-size: 13px;
   line-height: 1.45;
   color: var(--fst-text);
+  color-scheme: light;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -52,11 +53,12 @@ export const css = /* css */ `
     --fst-red: #ff8084;
     --fst-red-soft: #331a1c;
     --fst-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    color-scheme: dark;
   }
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-button, input, textarea { font: inherit; color: inherit; margin: 0; }
+button, input, select, textarea { font: inherit; color: inherit; margin: 0; }
 button { cursor: pointer; }
 code, kbd, pre, .fst-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
 a { color: var(--fst-accent); }
@@ -347,6 +349,7 @@ textarea.fst-input { resize: vertical; min-height: 64px; }
 .fst-compare-pick { display: flex; align-items: flex-end; gap: 6px; }
 .fst-picker { flex: 1; min-width: 0; }
 .fst-select { appearance: auto; padding: 6px 8px; text-overflow: ellipsis; }
+.fst-select option { color: var(--fst-text); background: var(--fst-bg); }
 .fst-swap { flex: none; margin-bottom: 2px; }
 .fst-loading { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--fst-muted); }
 .fst-compare-summary { margin: 2px 2px 0; }
