@@ -245,9 +245,10 @@ The panel is a small Preact app inside a Shadow DOM, so your page's styles and t
 | [`scripts/simulate-traffic.mjs`](scripts/simulate-traffic.mjs) | Simulated visitors for the experiment |
 
 ```sh
-pnpm test        # 112 unit and controller tests, run against the real Flagsmith JS SDK
+pnpm test        # 113 unit and controller tests, run against the real Flagsmith JS SDK
 pnpm typecheck   # TypeScript, both packages
 pnpm build       # library (ESM, CJS, script tag, types) and demo
+pnpm exec playwright install   # once, to download the test browsers
 pnpm e2e         # the testing guide in Chrome, Firefox, WebKit and two phones, against self-hosted Flagsmith
 ```
 

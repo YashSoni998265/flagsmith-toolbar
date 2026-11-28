@@ -298,55 +298,104 @@ The ticket: Priya says her colleague Kabir has AI Insights and she doesn't.
 
 ## 11. Setup check
 
-1. Click the red **1 to fix** badge.
+The toolbar spots mistakes in how an app uses Flagsmith. Pulseboard has one on purpose: its Overview page reads a flag called `weekly_digest` that was never created in Flagsmith.
+
+**See the problem** (in Pulseboard, <http://localhost:5173>)
+
+1. If the toolbar is closed, open it: click **Flags** at the bottom right of the page, or press <kbd>Shift</kbd>+<kbd>F</kbd>.
+2. In the toolbar's top row, click the red **1 to fix** badge, next to the refresh (↻) and close (✕) buttons.
+
+   **Expected:** a **Setup check** card: **This app reads "weekly_digest" (on /), which isn't in Flagsmith.** "/" is the Overview page.
+
+3. Click **Settings** in Pulseboard's left sidebar.
+
+   **Expected:** the problem is still listed. The toolbar remembers what every page you've visited reads.
+
+**Fix it in Flagsmith** (the dashboard, <http://localhost:8100>)
+
+4. Open <http://localhost:8100> in a new browser tab. The top-left corner should say **Pulseboard / Pulseboard**. If it doesn't, click it and pick **Pulseboard**.
+5. In the left sidebar, under **Development**, click **Features**.
+6. Click the purple **Create Feature** button at the top right.
+7. A **New Feature** panel slides in from the right. In it:
+   - type `weekly_digest` in the first box, **ID / Name**;
+   - click the **Enabled by default** switch just below, so it turns purple;
+   - leave everything else as it is, and click **Create Feature** at the bottom right of the panel.
+
+   **Expected:** the panel closes, and `weekly_digest` is in the list of features.
+
+**Check that the toolbar sees the fix** (back in Pulseboard)
+
+8. Go back to the Pulseboard tab and click **Overview** in its left sidebar.
+9. Click the toolbar's refresh button: the circle of two arrows (↻) in its top row.
 
    **Expected:**
-   - A **Setup check** card: **This app reads "weekly_digest" (on /), which isn't in Flagsmith.**
-   - Pulseboard's overview reads a flag nobody created: a deliberate mistake in the demo.
+   - a **Get this dashboard every Monday** card appears on the Overview;
+   - the badge turns green and says **Setup OK**;
+   - the Setup check card says **No problems found with how this page uses Flagsmith.**
 
-2. Go to **Settings** in the sidebar.
+**Put the demo back** (in a terminal)
 
-   **Expected:** the problem is still listed. The setup check remembers every page you've visited.
+10. In VS Code, open **Terminal → New Terminal** and run these two lines:
 
-3. In the dashboard, create a flag named `weekly_digest` in the Pulseboard project, turned **on** in Development.
-4. Go back to the **Overview** and click the toolbar's refresh button.
+    ```sh
+    cd ~/Toggle/flagsmith-toolbar
+    pnpm seed
+    ```
 
-   **Expected:** a **Get this dashboard every Monday** card appears, the badge turns green with **Setup OK**, and the card says no problems were found.
+    **Expected:** after about a minute, it ends with **Done.** It deletes `weekly_digest` and resets every flag, so the deliberate mistake is back for next time. The experiment's results aren't touched.
 
-5. Run `pnpm seed` to remove `weekly_digest` again and put the demo back to its starting state.
+11. Reload Pulseboard (<kbd>⌘</kbd>+<kbd>R</kbd>).
+
+    **Expected:** the badge says **1 to fix** again.
 
 ## 12. Leave preview
 
-1. Make a change or view as someone, then click **Exit preview** on the banner.
+1. Make any change in the toolbar. For example:
+   - on the **Flags** tab, click the switch next to `dark_mode`; or
+   - on the **View as** tab, click **View as** next to **Priya Sharma · Lumen Labs**.
 
-   **Expected:** every change is cleared, you're back to your own view, and the banner disappears.
+   **Expected:** a bar appears at the bottom of the page: **PREVIEW · … · Only you see this · Exit preview**.
+
+2. Click **Exit preview** at the right end of that bar.
+
+   **Expected:** every change is cleared, you're back to your own view (Aarav, light theme), and the bar disappears.
 
 ## 13. Keyboard and small screens
 
-1. Press <kbd>Shift</kbd>+<kbd>F</kbd> twice.
+1. Click an empty part of Pulseboard's page (not the toolbar), then press <kbd>Shift</kbd>+<kbd>F</kbd> twice.
 
-   **Expected:** the panel closes, then opens.
+   **Expected:** the toolbar closes, then opens again.
 
-2. Click inside the toolbar and press <kbd>Esc</kbd>.
+2. Click the toolbar's title, **Flagsmith Toolbar**, then press <kbd>Esc</kbd>.
 
-   **Expected:** the panel closes.
+   **Expected:** the toolbar closes. Press <kbd>Shift</kbd>+<kbd>F</kbd> to open it again.
 
-3. Press <kbd>⌘</kbd>+<kbd>K</kbd> (or click **Search or jump to…**) and type a capital **F**.
+3. Click **Search or jump to…** in Pulseboard's top bar (or press <kbd>⌘</kbd>+<kbd>K</kbd>), then type a capital **F** (<kbd>Shift</kbd>+<kbd>F</kbd>).
 
-   **Expected:** Pulseboard's search gets the letter, and the toolbar doesn't toggle. Press <kbd>Esc</kbd>.
+   **Expected:** the F appears in Pulseboard's search box, and the toolbar doesn't open or close. Press <kbd>Esc</kbd> to close the search.
 
-4. In Chrome DevTools, turn on the device toolbar and pick a phone.
+4. See the phone layout, in Google Chrome:
+   - press <kbd>⌘</kbd>+<kbd>⌥</kbd>+<kbd>I</kbd> (Command+Option+I) to open DevTools;
+   - press <kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>M</kbd> (Command+Shift+M) to show the page at a device's size;
+   - in the bar that appears above the page, open the first menu (**Dimensions**) and pick a phone, such as **iPhone 12 Pro**;
+   - if the toolbar is closed, tap **Flags** at the bottom right.
 
-   **Expected:** the panel becomes a bottom sheet and the banner moves to the top.
+   **Expected:** the toolbar fills the bottom of the screen, like a phone's sheet. If a preview bar is showing, it moves to the top. To go back, press <kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>M</kbd> again, then <kbd>⌘</kbd>+<kbd>⌥</kbd>+<kbd>I</kbd> to close DevTools.
 
-## 14. Automated checks
+## 14. Automated checks (optional)
+
+These run all the tests by themselves; you don't click anything. In VS Code's terminal:
 
 ```sh
-pnpm test        # unit tests, including tests against the real Flagsmith SDK
-pnpm typecheck   # TypeScript, both packages
-pnpm build       # the library and the demo
-pnpm e2e         # this guide, automated, in Chrome, Firefox, WebKit and two phones
+cd ~/Toggle/flagsmith-toolbar
+pnpm test        # unit tests: about 10 seconds, ends with "113 passed"
+pnpm typecheck   # checks the TypeScript: ends without errors
+pnpm build       # builds the library and the demo
+pnpm exec playwright install   # the first time only: downloads the test browsers, a few minutes
+pnpm e2e         # this guide, automated in Chrome, Firefox, WebKit and two phones: about 4 minutes, no windows open, ends with "131 passed"
 ```
+
+`pnpm e2e` needs Pulseboard and Flagsmith running, as in step 0.
 
 ## Troubleshooting
 
