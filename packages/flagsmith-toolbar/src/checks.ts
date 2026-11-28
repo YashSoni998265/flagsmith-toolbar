@@ -110,7 +110,9 @@ export function runSetupChecks(input: CheckInput): SetupIssue[] {
     });
   }
 
-  if (fromServer && flagKeys.length > 0 && flagKeys.every((key) => !input.serverFlags[key]!.reason)) {
+  // Flags hydrated from a snapshot (serverState) count as SERVER but carry no reasons; wait for
+  // Flagsmith's own answer before saying reasons are missing.
+  if (fromServer && !input.loadingState?.isFetching && flagKeys.length > 0 && flagKeys.every((key) => !input.serverFlags[key]!.reason)) {
     issues.push({
       id: 'no-reasons',
       level: 'warning',

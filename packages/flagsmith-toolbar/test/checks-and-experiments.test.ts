@@ -73,6 +73,13 @@ describe('runSetupChecks', () => {
     expect(ids(checkInput({ serverFlags: noReasons, reads: {} }))).toEqual(['no-reasons']);
   });
 
+  it('waits for Flagsmith before calling reasons missing, while snapshot flags are showing', () => {
+    // serverState hydration reports source SERVER while the real request is still in flight.
+    const snapshot = { a: { enabled: true, value: null }, b: { enabled: false, value: null } };
+    const loadingState = { isLoading: false, isFetching: true, error: null, source: 'SERVER' as const };
+    expect(ids(checkInput({ serverFlags: snapshot, reads: {}, loadingState }))).toEqual([]);
+  });
+
   it('warns when events are tracked but enableEvents is off', () => {
     expect(ids(checkInput({ events: [event({ status: 'off' }), event({ status: 'off' })] }))).toEqual(['events-off']);
   });
