@@ -173,7 +173,8 @@ View as and Compare saved no identities in Cloud either.
 - `feature create` for 29 flags, and `feature variant add` for the experiment's variant key;
 - `segment create` for 8 segments;
 - `flag update --segment` for every segment override, and `flag update --identifier` for an identity override;
-- `evaluate --persist` to store the demo customers with their traits.
+- `evaluate --persist` to store the demo customers with their traits;
+- `evaluate --js` to snapshot the signed-in user's flags, so Pulseboard's first paint never waits for the network.
 
 The REST API covers the rest: the organisation, a short-lived admin key for the CLI, and the experiment. You can check any answer the toolbar gives from a terminal, with the environment key from `examples/pulseboard/.env.local`:
 

@@ -1,4 +1,4 @@
-import { useFlags, useFlagsmithLoading } from '@flagsmith/flagsmith/react';
+import { useFlags, useFlagsmith, useFlagsmithLoading } from '@flagsmith/flagsmith/react';
 import { BarChart3, Bell, ChevronsUpDown, CreditCard, LayoutDashboard, Megaphone, MessageCircle, Search, Settings, Sparkles, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router-dom';
@@ -18,6 +18,7 @@ export const NAV = [
 export function Layout() {
   const flags = useFlags(SHELL_FLAGS);
   const loading = useFlagsmithLoading();
+  const flagsmith = useFlagsmith();
   // Reading the location re-renders the shell on every page change, so its flags count as read on each page.
   const { pathname } = useLocation();
   const [palette, setPalette] = useState(false);
@@ -49,9 +50,10 @@ export function Layout() {
     return () => window.removeEventListener('keydown', onKey);
   }, [flags.command_palette.enabled]);
 
-  // Wait for the first flags, so the page never flashes the wrong features. If Flagsmith
-  // can't be reached, or takes too long, the app carries on with its defaults.
-  if (loading?.isLoading && !loading.error && !waitedLongEnough) {
+  // Pulseboard starts from remembered or snapshot flags, so this splash only shows when it has
+  // no flags at all. If Flagsmith can't be reached, or takes too long, it carries on with defaults.
+  const hasFlags = Object.keys(flagsmith.getAllFlags() ?? {}).length > 0;
+  if (!hasFlags && loading?.isLoading && !loading.error && !waitedLongEnough) {
     return (
       <div className="splash" role="status" aria-label="Loading Pulseboard">
         <img src="/favicon.svg" width="44" height="44" alt="" />

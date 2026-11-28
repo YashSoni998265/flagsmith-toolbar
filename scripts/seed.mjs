@@ -409,6 +409,12 @@ async function seedWithCli() {
     log('skipped', `experiment: ${error.message}`);
   }
 
+  // A snapshot of the signed-in user's flags, so Pulseboard's first paint never waits for the
+  // network. `flagsmith evaluate --js` prints the state the JS SDK hydrates from.
+  const snapshot = flagsmith(['evaluate', '--identity', USERS.signedIn.identifier, '--js', ...Object.entries(USERS.signedIn.traits).flatMap(([key, value]) => ['--trait', `${key}=${value}`])]);
+  JSON.parse(snapshot); // fail loudly if the CLI ever prints something else
+  log('saved', `a snapshot of ${USERS.signedIn.identifier}'s flags, for an instant first paint`);
+
   writeFileSync(
     join(APP, '.env.local'),
     [
@@ -418,6 +424,7 @@ async function seedWithCli() {
       `VITE_FLAGSMITH_DASHBOARD_URL=${BASE}`,
       `VITE_FLAGSMITH_PROJECT_ID=${project.id}`,
       `VITE_FLAGSMITH_ENVIRONMENT_ID=${env.id}`,
+      `VITE_FLAGSMITH_STATE=${Buffer.from(snapshot.trim()).toString('base64')}`,
       '',
     ].join('\n'),
   );

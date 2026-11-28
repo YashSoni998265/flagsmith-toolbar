@@ -11,6 +11,8 @@ import { router } from './router';
 import './styles.css';
 
 const api = import.meta.env.VITE_FLAGSMITH_API;
+/** The signed-in user's flags at seed time (from `flagsmith evaluate --js`), so the first paint never waits. */
+const snapshot = readSnapshot(import.meta.env.VITE_FLAGSMITH_STATE);
 const environmentID = import.meta.env.VITE_FLAGSMITH_ENVIRONMENT_KEY;
 const root = createRoot(document.getElementById('root')!);
 
@@ -29,12 +31,15 @@ if (!api || !environmentID) {
     <StrictMode>
       <FlagsmithProvider
         flagsmith={flagsmith}
+        serverState={snapshot}
         options={{
           environmentID,
           api,
           // The signed-in user is identified, so plans, rollouts and the pricing experiment apply.
           identity: signedIn.identifier,
           traits: { ...signedIn.traits },
+          // Start from the flags of the last visit, then refresh them from Flagsmith in the background.
+          cacheFlags: true,
           // Experimentation events go to the self-hosted Flagsmith database.
           enableEvents: true,
           // Sent every 3 seconds (the SDK's default is 10), so they show up in Flagsmith quickly.
@@ -45,4 +50,14 @@ if (!api || !environmentID) {
       </FlagsmithProvider>
     </StrictMode>,
   );
+}
+
+function readSnapshot(encoded: string | undefined) {
+  if (!encoded) return undefined;
+  try {
+    const bytes = Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    return undefined; // a bad snapshot only costs the instant first paint
+  }
 }
