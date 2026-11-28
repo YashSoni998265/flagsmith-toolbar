@@ -40,7 +40,7 @@ No build step needed. The script-tag build puts `window.FlagsmithToolbar` on the
 
 ```html
 <script src="https://cdn.jsdelivr.net/npm/@flagsmith/flagsmith@12.6.0/index.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/flagsmith-toolbar@0.3.0/dist/index.global.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/flagsmith-toolbar@0.3.1/dist/index.global.js"></script>
 <script>
   FlagsmithToolbar.init(flagsmith);
   flagsmith.init({ environmentID: 'YOUR_CLIENT_SIDE_KEY' });

@@ -123,7 +123,7 @@ Call `init` before or after `flagsmith.init()`. It works with:
 - plain JavaScript;
 - any framework that uses the Flagsmith JS SDK.
 
-No build step? The script-tag build, `https://cdn.jsdelivr.net/npm/flagsmith-toolbar@0.3.0/dist/index.global.js`, puts `window.FlagsmithToolbar` on the page. [`examples/script-tag`](examples/script-tag/index.html) shows it in a plain HTML page.
+No build step? The script-tag build, `https://cdn.jsdelivr.net/npm/flagsmith-toolbar@0.3.1/dist/index.global.js`, puts `window.FlagsmithToolbar` on the page. [`examples/script-tag`](examples/script-tag/index.html) shows it in a plain HTML page.
 
 To keep the toolbar out of your production bundle entirely, load it only in development:
 
