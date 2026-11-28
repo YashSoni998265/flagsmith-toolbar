@@ -27,20 +27,38 @@ Every feature of Flagsmith Toolbar, step by step, on the Pulseboard demo. Each s
 
 To check Flagsmith itself, open <http://localhost:8100> and log in as `demo@pulseboard.local` with the password `Pulseboard-Demo-2026!`. You'll see the Pulseboard project with 29 flags, 8 segments and the running experiment under **Experiments**.
 
-## 1. Open the toolbar
+## 1. Pulseboard itself
+
+1. Reload the page a few times.
+
+   **Expected:** Pulseboard appears at once, with no loading screen. It starts from the flags of your last visit (or, the first time, from a snapshot that `pnpm seed` made with `flagsmith evaluate --js`), then refreshes them from Flagsmith in the background.
+
+2. Click **Reports**, **Team**, **Billing**, **Settings** and **Overview** in the sidebar.
+
+   **Expected:** each page opens instantly, without a reload, and starts at the top.
+
+3. On the overview, scroll down.
+
+   **Expected:** only the main area scrolls. The sidebar stays where it is, and everything in it is visible, down to **Chat with support** and **Collapse**.
+
+4. Click **Collapse** at the bottom of the sidebar.
+
+   **Expected:** the sidebar folds to icons. Reload the page: it stays folded. Click the same button again to open it.
+
+## 2. Open the toolbar
 
 1. Click **Flags**, or press <kbd>Shift</kbd>+<kbd>F</kbd>.
 
 **Expected:**
 
-- The panel opens on the right. The app moves left to make room, and its sidebar folds to icons.
+- The panel opens on the right. The app moves left to make room, and its sidebar folds to icons (unless you chose to keep it open with the sidebar's button).
 - Small purple labels such as `⚑ kpi_cards` and `⚑ chart_style` appear on the page. Each one names the flag behind that part, and they disappear when the toolbar closes.
-- The header has a red **1 to fix** badge (step 10 explains it), a refresh button and a close button.
+- The header has a red **1 to fix** badge (step 11 explains it), a refresh button and a close button.
 - Under it: **Self-hosted Flagsmith · localhost:8100** with a green dot.
 - Five tabs: **Flags (29)**, **View as**, **Compare**, **Share**, **Experiments**.
 - A purple welcome card explains the main features. Click **Got it**, and it won't come back.
 
-## 2. See every flag and why
+## 3. See every flag and why
 
 1. Look at the **Flags (29)** tab.
 
@@ -72,7 +90,7 @@ To check Flagsmith itself, open <http://localhost:8100> and log in as `demo@puls
 
    **Expected:** a new tab opens on `chart_style` in the Flagsmith dashboard. Log in first if it asks.
 
-## 3. Follow the app from page to page
+## 4. Follow the app from page to page
 
 1. Click **Settings** in Pulseboard's sidebar.
 
@@ -91,7 +109,7 @@ To check Flagsmith itself, open <http://localhost:8100> and log in as `demo@puls
 
 4. Click **Overview** in the sidebar.
 
-## 4. Try the other side (changes only you see)
+## 5. Try the other side (changes only you see)
 
 1. Turn on the `ai_insights` switch.
 
@@ -128,7 +146,7 @@ To check Flagsmith itself, open <http://localhost:8100> and log in as `demo@puls
 
    **Expected:** your changes are still there, so they survive a reload. Click **Exit preview** on the banner before the next step.
 
-## 5. View as anyone
+## 6. View as anyone
 
 1. Open the **View as** tab and click **View as** next to **Priya Sharma · Lumen Labs**, a real customer stored in Flagsmith.
 
@@ -175,7 +193,7 @@ To check Flagsmith itself, open <http://localhost:8100> and log in as `demo@puls
    - Present: `aarav@brightpath.dev` (the signed-in user) and the three seeded customers.
    - Absent: any `toolbar-preview-…` users. Previews of made-up users are transient, so Flagsmith saved nothing.
 
-## 6. Compare two users: the support ticket
+## 7. Compare two users: the support ticket
 
 The ticket: Priya says her colleague Kabir has AI Insights and she doesn't.
 
@@ -205,7 +223,7 @@ The ticket: Priya says her colleague Kabir has AI Insights and she doesn't.
 
    **Expected:** the page didn't change. Comparing never touches your page.
 
-## 7. Share a preview
+## 8. Share a preview
 
 1. View as Kabir, and turn on `dark_mode`.
 2. Open the **Share** tab and click **Copy preview link**.
@@ -225,7 +243,7 @@ The ticket: Priya says her colleague Kabir has AI Insights and she doesn't.
 
 5. Click **Exit preview**.
 
-## 8. Experiments
+## 9. Experiments
 
 1. Open **Billing** in Pulseboard, then the toolbar's **Experiments** tab.
 
@@ -259,7 +277,7 @@ The ticket: Priya says her colleague Kabir has AI Insights and she doesn't.
    - The Help requests guardrail is analysed too, but the dashboard doesn't show it yet. The script prints it, and `pnpm simulate 0` prints the analysis again without sending anyone.
    - Flagsmith allows a manual refresh only every few minutes, so if the numbers haven't moved, click **Refresh** a little later.
 
-## 9. Refresh after a change in Flagsmith
+## 10. Refresh after a change in Flagsmith
 
 1. Keep the toolbar open on the **Flags** tab.
 2. In the dashboard, open `announcement_bar` in the Development environment, change its value to `Scheduled maintenance on Sunday at 02:00 UTC.`, and save.
@@ -276,7 +294,7 @@ The ticket: Priya says her colleague Kabir has AI Insights and she doesn't.
 
 5. Set the value back to `New: funnels now support up to 10 steps.`, or run `pnpm seed`.
 
-## 10. Setup check
+## 11. Setup check
 
 1. Click the red **1 to fix** badge.
 
@@ -295,13 +313,13 @@ The ticket: Priya says her colleague Kabir has AI Insights and she doesn't.
 
 5. Run `pnpm seed` to remove `weekly_digest` again and put the demo back to its starting state.
 
-## 11. Leave preview
+## 12. Leave preview
 
 1. Make a change or view as someone, then click **Exit preview** on the banner.
 
    **Expected:** every change is cleared, you're back to your own view, and the banner disappears.
 
-## 12. Keyboard and small screens
+## 13. Keyboard and small screens
 
 1. Press <kbd>Shift</kbd>+<kbd>F</kbd> twice.
 
@@ -319,7 +337,7 @@ The ticket: Priya says her colleague Kabir has AI Insights and she doesn't.
 
    **Expected:** the panel becomes a bottom sheet and the banner moves to the top.
 
-## 13. Automated checks
+## 14. Automated checks
 
 ```sh
 pnpm test        # unit tests, including tests against the real Flagsmith SDK
@@ -332,6 +350,7 @@ pnpm e2e         # this guide, automated, in Chrome, Firefox, WebKit and two pho
 
 | What you see | Fix |
 | --- | --- |
+| The sidebar stays folded, or stays open, when the toolbar opens | You chose that with the sidebar's Collapse button, and Pulseboard remembers it. Click it again. |
 | "Almost there" instead of Pulseboard | Run `pnpm seed`. It writes `examples/pulseboard/.env.local`. |
 | `pnpm flagsmith:up` fails | Make sure Docker Desktop is running. Port 8100 must be free. |
 | The demo isn't in its starting state | Run `pnpm seed` again. It resets every flag and removes `weekly_digest`. |
