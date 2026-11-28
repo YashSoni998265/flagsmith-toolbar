@@ -193,6 +193,13 @@ FLAGSMITH_API_URL=http://localhost:8100 FLAGSMITH_ENVIRONMENT=<key> pnpm exec fl
 # ai_insights   on   TARGETING_MATCH; segment=AI Insights rollout
 ```
 
+Other commands, like `feature create`, need an admin key. [`scripts/cli-env.mjs`](scripts/cli-env.mjs) makes one for the demo and points the CLI at it:
+
+```sh
+eval "$(node scripts/cli-env.mjs)"   # then any command, e.g. flagsmith feature create weekly_digest --enabled
+node scripts/cli-env.mjs --remove    # deletes the key
+```
+
 ### Segments, rollouts and identities
 
 - **Segments:** eight of them, built from plan, country, workspace age and a beta trait. Pulseboard sends these as traits for the signed-in user.
@@ -253,6 +260,7 @@ The panel is a small Preact app inside a Shadow DOM, so your page's styles and t
 | [`docker`](docker) | Self-hosted Flagsmith for local development |
 | [`scripts/seed.mjs`](scripts/seed.mjs) | Sets up the demo with the Flagsmith CLI |
 | [`scripts/simulate-traffic.mjs`](scripts/simulate-traffic.mjs) | Simulated visitors for the experiment |
+| [`scripts/cli-env.mjs`](scripts/cli-env.mjs) | Points the Flagsmith CLI at the demo, for commands that need an admin key |
 
 ```sh
 pnpm test        # 113 unit and controller tests, run against the real Flagsmith JS SDK
