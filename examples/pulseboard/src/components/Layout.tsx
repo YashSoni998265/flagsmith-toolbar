@@ -1,7 +1,7 @@
 import { useFlags, useFlagsmith, useFlagsmithLoading } from '@flagsmith/flagsmith/react';
-import { BarChart3, Bell, ChevronsUpDown, CreditCard, LayoutDashboard, Megaphone, MessageCircle, Search, Settings, Sparkles, Users } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router-dom';
+import { BarChart3, Bell, ChevronsUpDown, CreditCard, LayoutDashboard, Megaphone, MessageCircle, PanelLeftClose, PanelLeftOpen, Search, Settings, Sparkles, Users } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { PLAN_NAMES, signedIn, workspace } from '../account';
 import { SHELL_FLAGS, asText } from '../flags';
 import { toast, useToasts } from '../toast';
@@ -15,6 +15,51 @@ export const NAV = [
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
+const SIDEBAR_KEY = 'pulseboard-sidebar';
+type SidebarChoice = 'collapsed' | 'expanded' | null;
+
+function readSidebarChoice(): SidebarChoice {
+  try {
+    const saved = window.localStorage.getItem(SIDEBAR_KEY);
+    return saved === 'collapsed' || saved === 'expanded' ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The sidebar folds to icons when you fold it. Until you choose, it also folds while
+ * Flagsmith Toolbar is open on a smaller screen, to give the page room.
+ */
+function useSidebar() {
+  const [choice, setChoice] = useState<SidebarChoice>(readSidebarChoice);
+  const [toolbarOpen, setToolbarOpen] = useState(() => document.documentElement.dataset.flagsmithToolbar === 'open');
+  const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 1599px)').matches);
+  useEffect(() => {
+    const html = document.documentElement;
+    const observer = new MutationObserver(() => setToolbarOpen(html.dataset.flagsmithToolbar === 'open'));
+    observer.observe(html, { attributes: true, attributeFilter: ['data-flagsmith-toolbar'] });
+    const query = window.matchMedia('(max-width: 1599px)');
+    const onChange = () => setNarrow(query.matches);
+    query.addEventListener('change', onChange);
+    return () => {
+      observer.disconnect();
+      query.removeEventListener('change', onChange);
+    };
+  }, []);
+  const collapsed = choice ? choice === 'collapsed' : toolbarOpen && narrow;
+  const toggle = () => {
+    const next = collapsed ? 'expanded' : 'collapsed';
+    setChoice(next);
+    try {
+      window.localStorage.setItem(SIDEBAR_KEY, next);
+    } catch {
+      // Storage blocked: the choice still holds until the page reloads.
+    }
+  };
+  return { collapsed, toggle };
+}
+
 export function Layout() {
   const flags = useFlags(SHELL_FLAGS);
   const loading = useFlagsmithLoading();
@@ -22,6 +67,12 @@ export function Layout() {
   // Reading the location re-renders the shell on every page change, so its flags count as read on each page.
   const { pathname } = useLocation();
   const [palette, setPalette] = useState(false);
+  const sidebar = useSidebar();
+  // Only the main area scrolls, so each new page starts at its top.
+  const mainRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [pathname]);
   // If Flagsmith is slow to answer, stop waiting after a moment: the app shows its defaults,
   // and the flags update it when they arrive.
   const [waitedLongEnough, setWaitedLongEnough] = useState(false);
@@ -63,7 +114,7 @@ export function Layout() {
   }
 
   return (
-    <div className="app">
+    <div className="app" data-sidebar={sidebar.collapsed ? 'collapsed' : 'expanded'}>
       {flags.announcement_bar.enabled && (
         <div className="announcement">
           <Megaphone size={15} aria-hidden="true" />
@@ -73,8 +124,8 @@ export function Layout() {
         </div>
       )}
       <div className="shell">
-        <Sidebar supportChat={flags.support_chat.enabled} />
-        <div className="main">
+        <Sidebar supportChat={flags.support_chat.enabled} collapsed={sidebar.collapsed} onToggle={sidebar.toggle} />
+        <div className="main" ref={mainRef}>
           <header className="topbar">
             <nav className="crumbs" aria-label="Breadcrumb">
               <span>{workspace.name}</span>
@@ -113,13 +164,11 @@ export function Layout() {
       </div>
       {palette && <CommandPalette onClose={() => setPalette(false)} />}
       <Toasts />
-      {/* A new page starts at the top, and Back returns to where you were. */}
-      <ScrollRestoration />
     </div>
   );
 }
 
-function Sidebar({ supportChat }: { supportChat: boolean }) {
+function Sidebar({ supportChat, collapsed, onToggle }: { supportChat: boolean; collapsed: boolean; onToggle: () => void }) {
   return (
     <aside className="sidebar">
       <Link to="/" className="brand" aria-label="Pulseboard home">
@@ -167,13 +216,17 @@ function Sidebar({ supportChat }: { supportChat: boolean }) {
           </span>
           <span className="support-text">
             <strong>Chat with support</strong>
-            <span>We usually reply in 5 minutes</span>
+            <span>Replies in about 5 minutes</span>
           </span>
           <span className="support-flag">
             <FlagTag name="support_chat" />
           </span>
         </button>
       )}
+      <button className="sidebar-toggle" type="button" aria-expanded={!collapsed} aria-label={collapsed ? 'Expand the sidebar' : 'Collapse the sidebar'} title={collapsed ? 'Expand the sidebar' : 'Collapse the sidebar'} onClick={onToggle}>
+        {collapsed ? <PanelLeftOpen size={17} aria-hidden="true" /> : <PanelLeftClose size={17} aria-hidden="true" />}
+        <span>Collapse</span>
+      </button>
     </aside>
   );
 }

@@ -34,6 +34,23 @@ test.describe('opening the toolbar', () => {
   });
 });
 
+test.describe("Pulseboard's layout", () => {
+  test('the sidebar fits without scrolling, and folds and unfolds', async ({ page }) => {
+    await openApp(page);
+    const sidebar = page.locator('.sidebar');
+    expect(await sidebar.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+    const viewport = page.viewportSize()!;
+    expect((await page.getByRole('button', { name: 'Collapse the sidebar' }).boundingBox())!.y).toBeLessThan(viewport.height);
+    await expect(page.getByText('Chat with support')).toBeInViewport();
+    await page.getByRole('button', { name: 'Collapse the sidebar' }).click();
+    await expect.poll(async () => (await sidebar.boundingBox())!.width).toBeLessThan(100);
+    await page.reload();
+    await expect.poll(async () => (await sidebar.boundingBox())!.width).toBeLessThan(100);
+    await page.getByRole('button', { name: 'Expand the sidebar' }).click();
+    await expect.poll(async () => (await sidebar.boundingBox())!.width).toBeGreaterThan(200);
+  });
+});
+
 test.describe('every flag and why', () => {
   test('lists all 29 flags, grouped by the page, with filters and search', async ({ page }) => {
     await openToolbar(page);
@@ -50,10 +67,12 @@ test.describe('every flag and why', () => {
 
   test('follows the app from page to page', async ({ page }) => {
     await openToolbar(page);
-    // Pulseboard starts each page at the top.
+    // Only Pulseboard's main area scrolls, and each page starts at its top.
+    await page.mouse.move(700, 500);
     await page.mouse.wheel(0, 800);
+    await expect.poll(() => page.evaluate(() => document.querySelector('.main')!.scrollTop)).toBeGreaterThan(0);
     await go(page, 'Settings');
-    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await expect.poll(() => page.evaluate(() => document.querySelector('.main')!.scrollTop)).toBe(0);
     await filter(page, 'On this page').click();
     await expect(panel(page).locator('.fst-flag code')).toHaveText([
       'announcement_bar',
