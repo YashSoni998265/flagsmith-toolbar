@@ -256,9 +256,11 @@ The ticket: Priya says her colleague Kabir has AI Insights and she doesn't.
 
    **Expected:** an **Event** `subscribe_clicked = monthly` (or `annual`), then `help_requested`, both from `aarav@brightpath.dev`.
 
-3. Wait 5 seconds. In the dashboard, open **Experiments**, then **Annual plan first**, and click **Refresh** under Results.
+3. Wait 5 seconds. In the dashboard (<http://localhost:8100>, organisation **Pulseboard**), click **Experiments** in the left sidebar, then **Annual plan first**. Scroll to **Results** and click **Refresh** on its right.
 
-   **Expected:** Aarav's visit is counted. Results can take a minute, because the task processor works them out.
+   **Expected:**
+   - Within about a minute, the page updates by itself: the **As of** time under **Conversions over time** moves to now (shown in UTC). Flagsmith's task processor works the results out in the background.
+   - **Users enrolled** goes up only for someone new. Aarav is counted once, however many times he visits.
 
 4. In the toolbar, view as **Priya**, and stay on **Billing**.
 
