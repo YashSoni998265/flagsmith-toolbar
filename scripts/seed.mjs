@@ -560,28 +560,56 @@ async function seedExperiment({ projectId, environmentKey, featureId }) {
     log('updated', `variant key "${EXPERIMENT.variant}" on ${EXPERIMENT.feature}`);
   }
 
-  const experiment = await findOrCreate(
-    `${base}/experiments/`,
-    `${base}/experiments/`,
-    (x) => x.name === EXPERIMENT.name && x.status !== 'completed',
-    {
-      feature: featureId,
-      name: EXPERIMENT.name,
-      hypothesis: EXPERIMENT.hypothesis,
-      metrics,
-      experiment_rollout: {
-        enabled: true,
-        rollout_percentage: EXPERIMENT.rolloutPercentage,
-        feature_state_value: { type: 'string', value: EXPERIMENT.control },
-        multivariate_feature_state_values: [{ multivariate_feature_option: variant.id, percentage_allocation: EXPERIMENT.variantPercentage }],
-      },
+  const spec = {
+    feature: featureId,
+    name: EXPERIMENT.name,
+    hypothesis: EXPERIMENT.hypothesis,
+    metrics,
+    experiment_rollout: {
+      enabled: true,
+      rollout_percentage: EXPERIMENT.rolloutPercentage,
+      feature_state_value: { type: 'string', value: EXPERIMENT.control },
+      multivariate_feature_state_values: [{ multivariate_feature_option: variant.id, percentage_allocation: EXPERIMENT.variantPercentage }],
     },
-  );
+  };
+  const experiment = await findOrCreate(`${base}/experiments/`, `${base}/experiments/`, (x) => x.name === EXPERIMENT.name && x.status !== 'completed', spec);
   log(experiment.created ? 'created' : 'exists', `experiment "${EXPERIMENT.name}" on ${EXPERIMENT.feature}`);
   if (experiment.item.status === 'created') {
     await request('POST', `${base}/experiments/${experiment.item.id}/start/`);
     log('started', `experiment "${EXPERIMENT.name}"`);
   }
+  // Only a new experiment is checked, so one that's already running never loses its results.
+  if (experiment.created) await ensurePricingStory({ base, environmentKey, experiment: experiment.item, spec });
+}
+
+/**
+ * The demo's Compare step also needs Kabir and Priya on different sides of the
+ * experiment: Kabir sees the annual plan first, Priya the monthly one. Flagsmith
+ * picks each user's version by hashing the experiment's own override with the user,
+ * so if this new experiment puts them the other way, it's made again.
+ */
+async function ensurePricingStory({ base, environmentKey, experiment, spec }) {
+  const [priya, kabir] = USERS.customers;
+  const versionFor = async (identifier) => {
+    const res = await fetch(`${API}/identities/?identifier=${encodeURIComponent(identifier)}`, { headers: { 'X-Environment-Key': environmentKey } });
+    if (!res.ok) throw new Error(`Evaluating ${identifier} failed with ${res.status}`);
+    return (await res.json()).flags.find((flag) => flag.feature.name === EXPERIMENT.feature)?.feature_state_value;
+  };
+  let current = experiment;
+  for (let attempt = 1; attempt <= 20; attempt++) {
+    const kabirSees = await versionFor(kabir.identifier);
+    const priyaSees = await versionFor(priya.identifier);
+    if (kabirSees === EXPERIMENT.variant && priyaSees === EXPERIMENT.control) {
+      log('checked', `"${EXPERIMENT.name}": Kabir sees ${kabirSees}, Priya sees ${priyaSees}`);
+      return;
+    }
+    // It has no results yet. A running experiment can't be deleted, so it's paused first.
+    await request('POST', `${base}/experiments/${current.id}/pause/`);
+    await request('DELETE', `${base}/experiments/${current.id}/`);
+    current = (await request('POST', `${base}/experiments/`, spec)).data;
+    await request('POST', `${base}/experiments/${current.id}/start/`);
+  }
+  throw new Error(`Could not put Kabir and Priya on different sides of "${EXPERIMENT.name}"`);
 }
 
 main().catch((error) => {
