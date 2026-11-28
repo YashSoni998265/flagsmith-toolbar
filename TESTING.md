@@ -88,7 +88,7 @@ To check Flagsmith itself, open <http://localhost:8100> and log in as `demo@puls
 
 5. Click **Open in Flagsmith**.
 
-   **Expected:** a new tab opens on `chart_style` in the Flagsmith dashboard. Log in first if it asks.
+   **Expected:** a new tab opens on `chart_style` in the Flagsmith dashboard. Log in as `demo@pulseboard.local` if it asks. If it says you don't have permission, the dashboard is logged in as a different Flagsmith account: log out (**Account**, then **Logout**) and log in as `demo@pulseboard.local`.
 
 ## 4. Follow the app from page to page
 
@@ -351,6 +351,7 @@ pnpm e2e         # this guide, automated, in Chrome, Firefox, WebKit and two pho
 | What you see | Fix |
 | --- | --- |
 | The sidebar stays folded, or stays open, when the toolbar opens | You chose that with the sidebar's Collapse button, and Pulseboard remembers it. Click it again. |
+| "You do not have permission to view this project" in the dashboard | The dashboard is logged in as another Flagsmith account. Log out, then log in as `demo@pulseboard.local` with `Pulseboard-Demo-2026!`. |
 | "Almost there" instead of Pulseboard | Run `pnpm seed`. It writes `examples/pulseboard/.env.local`. |
 | `pnpm flagsmith:up` fails | Make sure Docker Desktop is running. Port 8100 must be free. |
 | The demo isn't in its starting state | Run `pnpm seed` again. It resets every flag and removes `weekly_digest`. |
