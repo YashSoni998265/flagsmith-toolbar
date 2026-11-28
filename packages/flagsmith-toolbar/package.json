@@ -1,6 +1,6 @@
 {
   "name": "flagsmith-toolbar",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "A developer toolbar for Flagsmith: see every flag your app reads and why it has its value, flip flags just for you, view your app as any user, compare two users, and check your experiments.",
   "keywords": [
     "flagsmith",
