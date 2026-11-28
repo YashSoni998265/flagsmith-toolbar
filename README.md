@@ -92,7 +92,7 @@ Pulseboard runs one A/B test on Flagsmith Experimentation, self-hosted:
   | Metric | Monthly first | Annual first | Lift, with Flagsmith's interval | Reading |
   | --- | --- | --- | --- | --- |
   | Subscribe clicks | 10.1% of 2,836 | 14.1% of 2,794 | +39.5%, from +19.5% to +59.4% | Annual first wins: the whole interval is above zero, with more than a 99% chance to be best |
-  | Help requests (guardrail) | 4.2% | 4.2% | +0.6%, from −24.6% to +25.8% | No sign of harm: the rates are the same. The interval is still wide, so more traffic would narrow it before we'd call it safe |
+  | Help requests (guardrail) | 4.2% | 4.2% | +0.6%, from −24.6% to +25.8% | No sign of harm: the rates are the same. But the interval still crosses zero, so we can't call it safe yet. Narrowing it to about ±10% would take roughly six times the traffic (about 36,000 users) |
 
 The toolbar is how you trust those numbers. It shows each user's variant, checks that the page records the exposure, and holds events back while you preview, so your own test visits never reach the results.
 
@@ -239,7 +239,7 @@ The panel is a small Preact app inside a Shadow DOM, so your page's styles and t
 - Pass `enabled: false` in production. `enabled: import.meta.env.DEV` is a good default.
 - Your changes live only in your browser. "View as" and "Compare" never create users in Flagsmith (the tests check this against the API).
 - While you preview, Experimentation events are held back, so they never reach your results.
-- It only uses the client-side environment key your app already has.
+- It only uses the client-side environment key your app already has. That's also the only key in this repo (`examples/pulseboard/.env.pages`, for the live demo): client-side keys are public by design. Server-side keys never appear.
 - It never takes your app down. Bad saved state is ignored, and if it can't start, it logs and steps aside.
 - It works on pages with a strict Content-Security-Policy, because it doesn't need inline styles.
 
