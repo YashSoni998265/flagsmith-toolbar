@@ -13,8 +13,14 @@
  *
  * Usage: pnpm seed
  * Optional env: FLAGSMITH_URL (default http://localhost:8100), SEED_EMAIL, SEED_PASSWORD
+ *
+ * Flagsmith Cloud: `pnpm seed:cloud` seeds the same demo into your Cloud organisation for
+ * the live demo, and writes examples/pulseboard/.env.pages. The CLI signs in with the
+ * account from `pnpm exec flagsmith login`, and the experiment stays on self-hosted
+ * Flagsmith. Optional env: SEED_ORGANISATION (id or name; default: your first one) and
+ * SEED_PROJECT (default "Pulseboard"; Cloud's free plan has one project, so name yours).
  */
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -25,6 +31,8 @@ const APP = join(ROOT, 'examples', 'pulseboard');
 const CLI = join(ROOT, 'node_modules', '@flagsmith', 'cli', 'index.js');
 const BASE = (process.env.FLAGSMITH_URL ?? 'http://localhost:8100').replace(/\/$/, '');
 const API = `${BASE}/api/v1`;
+// Flagsmith Cloud: the CLI uses your own login, and the live demo's settings go to .env.pages.
+const CLOUD = new URL(BASE).host === 'api.flagsmith.com';
 const EMAIL = process.env.SEED_EMAIL ?? 'demo@pulseboard.local';
 const PASSWORD = process.env.SEED_PASSWORD ?? 'Pulseboard-Demo-2026!';
 
@@ -275,17 +283,13 @@ function keyVariable(base) {
 }
 
 function flagsmith(args, { json = false } = {}) {
-  try {
-    const out = execFileSync(process.execPath, [CLI, ...args, ...(json ? ['--json'] : [])], {
-      env: cliEnv,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    return json ? JSON.parse(out) : out;
-  } catch (error) {
-    const detail = String(error.stderr || error.stdout || error.message).trim().split('\n')[0];
+  const run = spawnSync(process.execPath, [CLI, ...args, ...(json ? ['--json'] : [])], { env: cliEnv, encoding: 'utf8' });
+  // Some CLI errors exit with 0 and print only to stderr, so empty JSON output counts as a failure too.
+  if (run.status !== 0 || (json && !run.stdout.trim())) {
+    const detail = String(run.stderr || run.stdout || run.error?.message || 'no output').trim().split('\n')[0];
     throw new Error(`flagsmith ${args.join(' ')}: ${detail}`);
   }
+  return json ? JSON.parse(run.stdout) : run.stdout;
 }
 
 /** --value and --type arguments, so numbers are stored as integers. */
@@ -318,6 +322,17 @@ function log(state, what) {
 
 async function main() {
   console.log(`Seeding Flagsmith at ${BASE}`);
+  if (CLOUD) {
+    // No admin key is made: the CLI signs in with the account from `pnpm exec flagsmith login`.
+    const organisations = flagsmith(['organisation', 'list'], { json: true });
+    const wanted = process.env.SEED_ORGANISATION;
+    const org = wanted ? organisations.find((o) => String(o.id) === wanted || o.name === wanted) : organisations[0];
+    if (!org) throw new Error('No Flagsmith Cloud organisation found. Sign in first: pnpm exec flagsmith login');
+    cliEnv.FLAGSMITH_ORGANISATION = String(org.id);
+    log('using', `organisation "${org.name}"`);
+    await seedWithCli();
+    return;
+  }
   await waitForApi();
   token = await authenticate();
   console.log(`  signed in as ${EMAIL}`);
@@ -337,9 +352,18 @@ async function main() {
 }
 
 async function seedWithCli() {
-  let project = flagsmith(['project', 'list'], { json: true }).find((p) => p.name === PROJECT);
-  log(project ? 'exists' : 'created', `project "${PROJECT}"`);
-  project ??= flagsmith(['project', 'create', PROJECT], { json: true });
+  const projectName = process.env.SEED_PROJECT || PROJECT;
+  let project = flagsmith(['project', 'list'], { json: true }).find((p) => p.name === projectName);
+  const projectExisted = Boolean(project);
+  if (!project) {
+    try {
+      project = flagsmith(['project', 'create', projectName], { json: true });
+    } catch (error) {
+      // Flagsmith Cloud's free plan has one project.
+      throw new Error(`${error.message}\n  To use a project you already have: SEED_PROJECT="<its name>" pnpm seed:cloud`);
+    }
+  }
+  log(projectExisted ? 'exists' : 'created', `project "${projectName}"`);
   cliEnv.FLAGSMITH_PROJECT = String(project.id);
 
   let env = flagsmith(['environment', 'list'], { json: true }).find((e) => e.name === ENVIRONMENT);
@@ -386,6 +410,19 @@ async function seedWithCli() {
   // Real customers, stored with their traits. `evaluate --persist` saves the identity.
   for (const customer of USERS.customers) {
     flagsmith(['evaluate', '--identity', customer.identifier, '--persist', ...Object.entries(customer.traits).flatMap(([key, value]) => ['--trait', `${key}=${value}`])]);
+    if (CLOUD) {
+      // On Flagsmith Cloud, `evaluate --persist` saves the identity without its traits, so they're
+      // saved the way the JS SDK saves them.
+      const res = await fetch('https://edge.api.flagsmith.com/api/v1/identities/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Environment-Key': env.api_key },
+        body: JSON.stringify({
+          identifier: customer.identifier,
+          traits: Object.entries(customer.traits).map(([trait_key, trait_value]) => ({ trait_key, trait_value })),
+        }),
+      });
+      if (!res.ok) throw new Error(`Saving ${customer.identifier}'s traits failed with ${res.status}`);
+    }
     log('saved', `customer ${customer.identifier}`);
   }
 
@@ -402,11 +439,15 @@ async function seedWithCli() {
     }
   }
 
-  try {
-    await seedExperiment({ projectId: project.id, environmentKey: env.api_key, featureId: features.get(EXPERIMENT.feature).id });
-  } catch (error) {
-    // Experimentation is in beta; the rest of the demo works without it.
-    log('skipped', `experiment: ${error.message}`);
+  if (CLOUD) {
+    log('skipped', 'experiment: the demo runs it on self-hosted Flagsmith');
+  } else {
+    try {
+      await seedExperiment({ projectId: project.id, environmentKey: env.api_key, featureId: features.get(EXPERIMENT.feature).id });
+    } catch (error) {
+      // Experimentation is in beta; the rest of the demo works without it.
+      log('skipped', `experiment: ${error.message}`);
+    }
   }
 
   // A snapshot of the signed-in user's flags, so Pulseboard's first paint never waits for the
@@ -415,24 +456,37 @@ async function seedWithCli() {
   JSON.parse(snapshot); // fail loudly if the CLI ever prints something else
   log('saved', `a snapshot of ${USERS.signedIn.identifier}'s flags, for an instant first paint`);
 
-  writeFileSync(
-    join(APP, '.env.local'),
-    [
-      '# Written by `pnpm seed`. Local values for the Pulseboard demo.',
-      `VITE_FLAGSMITH_API=${API}/`,
-      `VITE_FLAGSMITH_ENVIRONMENT_KEY=${env.api_key}`,
-      `VITE_FLAGSMITH_DASHBOARD_URL=${BASE}`,
-      `VITE_FLAGSMITH_PROJECT_ID=${project.id}`,
-      `VITE_FLAGSMITH_ENVIRONMENT_ID=${env.id}`,
-      `VITE_FLAGSMITH_STATE=${Buffer.from(snapshot.trim()).toString('base64')}`,
-      '',
-    ].join('\n'),
-  );
+  const state = `VITE_FLAGSMITH_STATE=${Buffer.from(snapshot.trim()).toString('base64')}`;
+  const file = CLOUD ? '.env.pages' : '.env.local';
+  const lines = CLOUD
+    ? [
+        '# Written by `pnpm seed:cloud`, for the live demo (`pnpm --filter pulseboard build:pages`).',
+        '# A client-side environment key is public by design, so this file is committed.',
+        '# No dashboard URL: visitors can\'t open the owner\'s Flagsmith Cloud account.',
+        'VITE_FLAGSMITH_API=https://edge.api.flagsmith.com/api/v1/',
+        'VITE_FLAGSMITH_EVENTS_API=https://events.api.flagsmith.com/',
+        `VITE_FLAGSMITH_ENVIRONMENT_KEY=${env.api_key}`,
+        state,
+      ]
+    : [
+        '# Written by `pnpm seed`. Local values for the Pulseboard demo.',
+        `VITE_FLAGSMITH_API=${API}/`,
+        `VITE_FLAGSMITH_ENVIRONMENT_KEY=${env.api_key}`,
+        `VITE_FLAGSMITH_DASHBOARD_URL=${BASE}`,
+        `VITE_FLAGSMITH_PROJECT_ID=${project.id}`,
+        `VITE_FLAGSMITH_ENVIRONMENT_ID=${env.id}`,
+        state,
+      ];
+  writeFileSync(join(APP, file), [...lines, ''].join('\n'));
 
   console.log('\nDone.');
-  console.log(`  Dashboard:        ${BASE}  (log in as ${EMAIL} / ${PASSWORD})`);
+  if (CLOUD) {
+    console.log(`  Dashboard:        https://app.flagsmith.com/project/${project.id}/environment/${env.api_key}/features`);
+  } else {
+    console.log(`  Dashboard:        ${BASE}  (log in as ${EMAIL} / ${PASSWORD})`);
+  }
   console.log(`  Environment key:  ${env.api_key}`);
-  console.log('  Wrote             examples/pulseboard/.env.local');
+  console.log(`  Wrote             examples/pulseboard/${file}`);
 }
 
 /**

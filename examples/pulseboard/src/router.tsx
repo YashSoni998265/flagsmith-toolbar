@@ -17,17 +17,21 @@ function NotFound() {
   );
 }
 
-export const router = createBrowserRouter([
-  {
-    path: '/',
-    element: <Layout />,
-    children: [
-      { index: true, element: <Overview /> },
-      { path: 'reports', element: <Reports /> },
-      { path: 'team', element: <Team /> },
-      { path: 'billing', element: <Billing /> },
-      { path: 'settings', element: <Settings /> },
-      { path: '*', element: <NotFound /> },
-    ],
-  },
-]);
+export const router = createBrowserRouter(
+  [
+    {
+      path: '/',
+      element: <Layout />,
+      children: [
+        { index: true, element: <Overview /> },
+        { path: 'reports', element: <Reports /> },
+        { path: 'team', element: <Team /> },
+        { path: 'billing', element: <Billing /> },
+        { path: 'settings', element: <Settings /> },
+        { path: '*', element: <NotFound /> },
+      ],
+    },
+  ],
+  // On GitHub Pages the app lives under /flagsmith-toolbar/.
+  { basename: import.meta.env.BASE_URL.replace(/\/+$/, '') || '/' },
+);

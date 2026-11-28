@@ -167,7 +167,7 @@ function Panel({ controller, state, focusOnOpen }: Props & { state: ToolbarState
       <div class="fst-connection" title={connection.apiUrl ?? 'Not connected yet'}>
         <span class={`fst-dot${flagCount ? ' fst-dot--ok' : ''}`} />
         <span>
-          {connection.selfHosted ? 'Self-hosted Flagsmith' : 'Flagsmith'}
+          {connection.selfHosted ? 'Self-hosted Flagsmith' : connection.host ? 'Flagsmith Cloud' : 'Flagsmith'}
           {connection.host ? ` · ${connection.host}` : ''}
         </span>
         {connection.environmentKey && (

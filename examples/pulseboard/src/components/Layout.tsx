@@ -107,7 +107,7 @@ export function Layout() {
   if (!hasFlags && loading?.isLoading && !loading.error && !waitedLongEnough) {
     return (
       <div className="splash" role="status" aria-label="Loading Pulseboard">
-        <img src="/favicon.svg" width="44" height="44" alt="" />
+        <img src={`${import.meta.env.BASE_URL}favicon.svg`} width="44" height="44" alt="" />
         <span className="splash-bar" />
       </div>
     );
@@ -172,7 +172,7 @@ function Sidebar({ supportChat, collapsed, onToggle }: { supportChat: boolean; c
   return (
     <aside className="sidebar">
       <Link to="/" className="brand" aria-label="Pulseboard home">
-        <img src="/favicon.svg" width="28" height="28" alt="" />
+        <img src={`${import.meta.env.BASE_URL}favicon.svg`} width="28" height="28" alt="" />
         <span>Pulseboard</span>
       </Link>
       <button

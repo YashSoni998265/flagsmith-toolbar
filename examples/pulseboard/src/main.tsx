@@ -12,7 +12,7 @@ import './styles.css';
 
 const api = import.meta.env.VITE_FLAGSMITH_API;
 /** The signed-in user's flags at seed time (from `flagsmith evaluate --js`), so the first paint never waits. */
-const snapshot = readSnapshot(import.meta.env.VITE_FLAGSMITH_STATE);
+const snapshot = readSnapshot(import.meta.env.VITE_FLAGSMITH_STATE, api);
 const environmentID = import.meta.env.VITE_FLAGSMITH_ENVIRONMENT_KEY;
 const root = createRoot(document.getElementById('root')!);
 
@@ -40,10 +40,10 @@ if (!api || !environmentID) {
           traits: { ...signedIn.traits },
           // Start from the flags of the last visit, then refresh them from Flagsmith in the background.
           cacheFlags: true,
-          // Experimentation events go to the self-hosted Flagsmith database.
+          // Experimentation events, sent every 3 seconds (the SDK's default is 10) so they show up quickly.
+          // Self-hosted Flagsmith takes them on its own API; Flagsmith Cloud has a separate events API.
           enableEvents: true,
-          // Sent every 3 seconds (the SDK's default is 10), so they show up in Flagsmith quickly.
-          eventProcessorConfig: { eventsApiUrl: api.replace(/v1\/?$/, ''), flushInterval: 3000 },
+          eventProcessorConfig: { eventsApiUrl: import.meta.env.VITE_FLAGSMITH_EVENTS_API || api.replace(/v1\/?$/, ''), flushInterval: 3000 },
         }}
       >
         <RouterProvider router={router} />
@@ -52,11 +52,12 @@ if (!api || !environmentID) {
   );
 }
 
-function readSnapshot(encoded: string | undefined) {
+function readSnapshot(encoded: string | undefined, api: string | undefined) {
   if (!encoded) return undefined;
   try {
     const bytes = Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0));
-    return JSON.parse(new TextDecoder().decode(bytes));
+    // The snapshot names the API the CLI used; the app keeps talking to its own.
+    return { ...JSON.parse(new TextDecoder().decode(bytes)), api };
   } catch {
     return undefined; // a bad snapshot only costs the instant first paint
   }

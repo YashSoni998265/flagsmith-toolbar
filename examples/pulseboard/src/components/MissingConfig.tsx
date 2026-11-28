@@ -2,7 +2,7 @@
 export function MissingConfig() {
   return (
     <main className="missing">
-      <img src="/favicon.svg" width="48" height="48" alt="" />
+      <img src={`${import.meta.env.BASE_URL}favicon.svg`} width="48" height="48" alt="" />
       <h1>Almost there</h1>
       <p>Pulseboard needs a Flagsmith to talk to. From the repo folder, run:</p>
       <pre>

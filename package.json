@@ -14,6 +14,7 @@
     "flagsmith:down": "docker compose -p flagsmith-toolbar -f docker/docker-compose.yml down",
     "flagsmith:reset": "docker compose -p flagsmith-toolbar -f docker/docker-compose.yml down -v",
     "seed": "node scripts/seed.mjs",
+    "seed:cloud": "FLAGSMITH_URL=https://api.flagsmith.com node scripts/seed.mjs",
     "dev": "pnpm --filter flagsmith-toolbar build && pnpm --parallel --filter flagsmith-toolbar --filter pulseboard dev",
     "build": "pnpm -r build",
     "typecheck": "pnpm --filter flagsmith-toolbar build && pnpm -r typecheck",

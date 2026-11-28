@@ -4,6 +4,8 @@
 
 **A Pro customer writes in: "My colleague has AI Insights. I don't. Is my account broken?"** Flagsmith knows why, but your app never tells you. Add one line, press <kbd>Shift</kbd>+<kbd>F</kbd>, and it does.
 
+**[Try it live](https://yashsoni998265.github.io/flagsmith-toolbar/)**: Pulseboard on Flagsmith Cloud, with nothing to install or sign up for. Click **Flags** at the bottom right, or press <kbd>Shift</kbd>+<kbd>F</kbd>.
+
 ![Opening Flagsmith Toolbar in Pulseboard, viewing the app as Kabir, and comparing him with Priya: AI Insights is in a 50% rollout that includes him and not her](docs/images/demo.gif)
 
 A developer toolbar for [Flagsmith](https://flagsmith.com), the open-source feature flag platform. It shows every flag your app reads, page by page, and why each one has its value. You can flip flags just for you, see your app as any user, and compare two users side by side. It checks that your experiments record their exposures and catches setup mistakes. It's built on self-hosted Flagsmith 2.295, and it works with Flagsmith Cloud too.
@@ -40,6 +42,8 @@ LaunchDarkly and Unleash both ship a developer toolbar for this, and Flagsmith's
 | ![On the Settings page, the toolbar lists the 8 flags that page reads first, then the other 21](docs/images/pages.png) | ![Billing: the signed-in user is in "Annual plan first" and the exposure was recorded](docs/images/experiments.png) |
 
 ## Try the demo
+
+**Live:** <https://yashsoni998265.github.io/flagsmith-toolbar/> runs Pulseboard on Flagsmith Cloud's free plan. The pricing experiment and the Flagsmith dashboard are in the self-hosted setup below.
 
 The demo is **Pulseboard**, a product-analytics app with five pages and 29 flags, running on a self-hosted Flagsmith:
 - Free, Pro and Enterprise plans, decided by segments;
@@ -165,6 +169,12 @@ The same toolbar works with Flagsmith Cloud. We tested the plain HTML example on
 - refresh.
 
 View as and Compare saved no identities in Cloud either.
+
+The [live demo](https://yashsoni998265.github.io/flagsmith-toolbar/) runs on Flagsmith Cloud too:
+- `pnpm seed:cloud` sets up the same Pulseboard project in your Cloud organisation with the Flagsmith CLI, signed in with `pnpm exec flagsmith login`. It writes `examples/pulseboard/.env.pages`.
+- Cloud's free plan has one project, so name yours: `SEED_PROJECT="My first project" pnpm seed:cloud`.
+- [A GitHub Actions workflow](.github/workflows/pages.yml) builds Pulseboard with those settings and publishes it on GitHub Pages.
+- On Cloud, the CLI's `evaluate --persist` saves an identity without its traits, so the seed saves the customers' traits the way the JS SDK does.
 
 ### The Flagsmith CLI
 
