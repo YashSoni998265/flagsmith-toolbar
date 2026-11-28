@@ -79,16 +79,16 @@ Pulseboard runs one A/B test on Flagsmith Experimentation, self-hosted:
 - **Metrics:**
   - `subscribe_clicked`, from the Subscribe buttons, expected to go up;
   - a guardrail, `help_requested`, from "Ask us", which shouldn't go up if annual-first is clear.
-- **Traffic:** `pnpm simulate` sends 3,000 simulated visitors.
+- **Traffic:** each run of `pnpm simulate` sends 3,000 simulated visitors.
   - Flagsmith decides who joins and which version each one sees.
   - The script then clicks at rates it states openly: Subscribe 10% for the control and 14% for annual-first, and help 4% for both.
   - So the result is Flagsmith's analysis of that behaviour, and it's simulated traffic.
-- **Result:** Flagsmith's analysis. The dashboard's experiment page shows the primary metric. `pnpm simulate` prints both metrics, and `pnpm simulate 0` prints them without sending anyone.
+- **Result:** Flagsmith's analysis of 5,630 enrolled users, from two runs. Flagsmith left out 371 visits that an early version of the script dated before the experiment started. The dashboard's experiment page shows the primary metric. `pnpm simulate` prints both metrics, and `pnpm simulate 0` prints them without sending anyone.
 
   | Metric | Monthly first | Annual first | Lift, with Flagsmith's interval | Reading |
   | --- | --- | --- | --- | --- |
-  | Subscribe clicks | 9.8% of 1,322 | 14.3% of 1,307 | +45.5%, from +14.9% to +76.1% | Annual first wins: the whole interval is above zero, with a 99.8% chance to be best |
-  | Help requests (guardrail) | 3.5% | 4.4% | +25.3%, from −22.4% to +73.1% | No evidence of harm, but the interval is wide. More traffic would narrow it before we'd call it safe |
+  | Subscribe clicks | 10.1% of 2,836 | 14.1% of 2,794 | +39.5%, from +19.5% to +59.4% | Annual first wins: the whole interval is above zero, with more than a 99% chance to be best |
+  | Help requests (guardrail) | 4.2% | 4.2% | +0.6%, from −24.6% to +25.8% | No sign of harm: the rates are the same. The interval is still wide, so more traffic would narrow it before we'd call it safe |
 
 The toolbar is how you trust those numbers. It shows each user's variant, checks that the page records the exposure, and holds events back while you preview, so your own test visits never reach the results.
 
