@@ -34,7 +34,7 @@ export function Reports() {
         )}
         <FlagTag name="csv_export" />
         {flags.csv_export.enabled ? (
-          <button className="button button--primary" type="button" onClick={() => toast('Exported signup-funnel.csv')}>
+          <button className="button button--primary" type="button" onClick={() => exportFunnel(limit)}>
             <Download size={15} aria-hidden="true" /> Export CSV
           </button>
         ) : (
@@ -189,4 +189,29 @@ function ClassicBuilder() {
       </form>
     </Card>
   );
+}
+
+/** Downloads the funnel steps this plan can see as signup-funnel.csv. */
+function exportFunnel(limit: number) {
+  const steps = funnel.slice(0, limit);
+  const rows: (string | number)[][] = [
+    ['Step', 'Users', 'Share of the step before', 'Share of all visitors'],
+    ...steps.map((step, index) => [
+      step.name,
+      step.value,
+      index ? `${Math.round((step.value / steps[index - 1].value) * 100)}%` : '100%',
+      `${((step.value / steps[0].value) * 100).toFixed(1)}%`,
+    ]),
+  ];
+  const quote = (cell: string | number) => (/[",\n]/.test(String(cell)) ? `"${String(cell).replace(/"/g, '""')}"` : String(cell));
+  const csv = rows.map((row) => row.map(quote).join(',')).join('\n') + '\n';
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'signup-funnel.csv';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 40_000);
+  toast(`Downloaded signup-funnel.csv (${steps.length} steps)`);
 }

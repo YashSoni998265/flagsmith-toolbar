@@ -173,6 +173,13 @@ test.describe('view as anyone', () => {
     await viewAs(page, ASHA);
     await go(page, 'Reports');
     await expect(page.locator('.builder--new')).toBeVisible();
+    // Pro can export, and the export is a real file.
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export CSV' }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe('signup-funnel.csv');
+    const { readFileSync } = await import('node:fs');
+    expect(readFileSync((await file.path())!, 'utf8')).toContain('Visited the site,48210,100%,100.0%');
     await tab(page, /Flags/).click();
     await expect(flagRow(page, 'report_builder_v2').locator('.fst-reason')).toHaveText('Set for this user');
 

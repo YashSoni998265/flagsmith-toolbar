@@ -168,7 +168,7 @@ To check Flagsmith itself, open <http://localhost:8100> and log in as `demo@puls
 
    **Expected:**
    - The new report builder, marked **Early access**, and `report_builder_v2` says **Set for this user** (her identity override).
-   - **Export CSV** works, because she's on Pro.
+   - **Export CSV** downloads `signup-funnel.csv`, because she's on Pro.
    - On **Settings**, the webhooks are the new ones: `webhooks_v2` says **Segment: Beta program**.
 
 5. View as **Meera · Enterprise · Germany** and open **Team**.
